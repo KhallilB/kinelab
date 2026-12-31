@@ -14,6 +14,7 @@ MODULES = {
     "kinelab/admission.py",
     "kinelab/cli.py",
     "kinelab/feedback.py",
+    "kinelab/observations.py",
     "kinelab/observed_motion.py",
     "kinelab/pairing.py",
     "kinelab/projects.py",
