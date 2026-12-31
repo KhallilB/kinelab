@@ -92,7 +92,7 @@ three tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
-| List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
+| List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
