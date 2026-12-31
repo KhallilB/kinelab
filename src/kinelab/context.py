@@ -16,6 +16,7 @@ from .decision_view import decision_view
 from .pairing import Identifier
 from .projects import Selection, resolve_project
 from .summary import _bounded_snapshot, _read, pin_comparison_evidence
+from .tracking import COVERAGE_LIMITATION, run_summaries
 from .workspace import Key, Review, Workspace
 from .workspace_context import ReviewGrants, workspace_context
 
@@ -28,6 +29,7 @@ _MAX_BYTES = 1024 * 1024
 class _CoverageBinding(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
     catalog: _Filename
     alias: Key
+    include_runs: bool = False
 
 
 class _Evidence(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
@@ -282,13 +284,17 @@ class ReviewConnection:
             "evidence_revision": review["evidence_revision"],
         }
         if check_id == "coverage":
-            return {
+            coverage_binding = self._pinned[review["selection"]].coverage
+            answer = {
                 "schema": "review-check-v1",
                 "status": "ready",
                 **source,
-                "limitation": "Coverage alone cannot establish motion quality.",
+                "limitation": COVERAGE_LIMITATION,
                 "summary": result,
             }
+            if coverage_binding.include_runs:
+                answer["runs"] = run_summaries(evidence)
+            return answer
 
         binding = self._measurements
         if not binding or binding.inputs["evidence"] != evidence:

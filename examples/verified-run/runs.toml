@@ -1,0 +1,25 @@
+schema = "review-launch-v2"
+registry = "projects.toml"
+project = "movement"
+policy_version = "demo-v1"
+selection = "stop"
+permitted_reviews = ["stop"]
+providers = ["coverage"]
+
+[[reviews]]
+id = "stop"
+label = "Was the stop included?"
+capability = "coverage"
+latest = "partial"
+[[reviews.evidence]]
+revision = "partial"
+sample = 8
+unit = "frame"
+completeness = "incomplete"
+measurements = []
+checks = ["coverage"]
+
+[reviews.evidence.coverage]
+catalog = "comparisons.toml"
+alias = "partial"
+include_runs = true
