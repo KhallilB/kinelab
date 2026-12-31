@@ -132,6 +132,25 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+## Preview two exports
+
+Run the synthetic cases from the checkout. They compare three stride
+measurements recorded at different frame rates. Removing the same row
+from both exports still stops the comparison.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_compare_preview.py
+```
+
+Call `preview_comparison` with the host's independently approved project,
+plan and full sample list. Use trusted dataset and evaluator declarations
+for each export digest. These describe the source. The preview cannot
+prove which evaluator ran.
+
+Review each mapping, its units and exact sample times. If a row has the
+wrong unit, correct that export and renew its approval. Keep the other
+selection and retry. The preview saves nothing and does not score a run.
+
 ## Replay a column mapping
 
 You can reuse a reviewed TOML profile when a source uses different column names,
@@ -151,6 +170,30 @@ If the columns or profile changed, keep the original and review the new mapping
 before approving another digest.
 
 ## Save an imported observation
+
+With `kinelab` on your path, run this in an empty directory.
+
+```sh
+kinelab ingest --demo
+```
+
+Check the two rows, centimetres to metres and 1/60 second per tick. Run the
+last line to save the import. The same confirmation returns the same ID.
+The receipt stays in `.imports-demo/` in the current directory. Add `--json`
+for scripts. A preview writes nothing.
+
+From the checkout, try a file and an operator-approved mapping.
+
+```sh
+uv run --locked kinelab ingest examples/csv-preview/distance.csv \
+  --profile examples/csv-preview/distance.toml --project study --split demo \
+  --source measurements --mapping profile --policy examples/csv-preview/import.json
+```
+
+Review the conversion before adding `--apply` with the displayed ID.
+Use a trusted policy for the project and both file digests. If a file changes,
+get the new inputs approved and preview again. Use the same stable local
+directory for both steps. You can choose it with `--store`.
 
 A Python host can keep a mapped row with its original file and mapping digests.
 The synthetic example saves row 2, clip `001`, at 1/15 second with a stride
@@ -191,6 +234,26 @@ The header needs `interval_id`, `metric_id` and `value`. The `unit` column is
 optional. Row 1 is the header. A quoted record spanning lines counts as
 one row. Correct the named field and get the revised file approved before
 retrying. A preview exits 0. A refusal exits 2.
+
+## Review the decision rules before scoring
+
+Run the example checks from the checkout.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_hypothesis.py
+```
+
+The example asks whether heel drift falls by at least 0.1 mm. A smaller
+reduction would fail that rule. The result stays empty during review.
+
+Use `review_decision` to inspect a draft. Have the reviewer check the
+question, units, baseline, exclusions and limits against the evidence.
+Keep the approved digest separately. A digest from the draft alone
+cannot establish approval.
+
+Use `verify_decision` with that approval, the active policy and the
+completed candidate receipt before scoring. If a limit changes, request
+a new review. Neither call scores a run or selects a model.
 
 ## Check a study sample before assigning trials
 
@@ -338,9 +401,11 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
-| Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
+| Save an import | `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
+| Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
