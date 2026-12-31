@@ -27,13 +27,21 @@ async def serve(
     resume: Resume | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
+    connection = ReviewConnection(launch, measurements=measurements, resume=resume)
+    await _serve(connection, job=job, pending=pending)
+
+
+async def _serve(
+    connection: ReviewConnection,
+    *,
+    job: JobReview | None = None,
+    pending: PendingReturn | None = None,
+) -> None:
     try:
         from mcp import MCPError, stdio_server, types
         from mcp.server import Server
     except ModuleNotFoundError:
         raise SystemExit("Install the kinelab[mcp] extra to use the stdio server.") from None
-
-    connection = ReviewConnection(launch, measurements=measurements, resume=resume)
 
     def tool(name, description, properties):
         schema = {"type": "object", "properties": properties, "additionalProperties": False}
@@ -92,7 +100,10 @@ async def serve(
         return connection.get_review()["status"] == "ready"
 
     async def list_tools(ctx, params):
-        tools = [overview] if connection.overview(limit=1)["status"] == "ready" else []
+        page = connection.overview(limit=1)
+        if page.get("schema") == "comparison-summary-v1":
+            return types.ListToolsResult(tools=[review])
+        tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
             if (

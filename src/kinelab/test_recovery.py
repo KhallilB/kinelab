@@ -209,6 +209,35 @@ def test_cancel_while_verifying_blocks_future_ready_replay(run, monkeypatch):
     assert run() == Recovery("interrupted")
 
 
+@pytest.mark.parametrize("remaining", ["run", "receipt", "both"])
+def test_lost_claim_cannot_relaunch_or_replace_orphaned_results(
+    tmp_path, run, monkeypatch, remaining
+):
+    from kinelab import execution
+
+    launches = []
+    measure = execution._measure
+
+    def count(data):
+        launches.append(data)
+        return measure(data)
+
+    monkeypatch.setattr(execution, "_measure", count)
+    first = run()
+    (claim,) = (tmp_path / "store").rglob("request-v1-*")
+    (receipt,) = claim.parent.glob("*.json")
+    claim.unlink()
+    if remaining == "receipt":
+        (tmp_path / first.run_id).rename(tmp_path / "unavailable")
+    elif remaining == "run":
+        receipt.unlink()
+
+    before = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
+    assert run() == Recovery("unconfirmed")
+    assert launches == [b"demo"]
+    assert {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")} == before
+
+
 def test_busy_writer_does_not_consume_the_job(tmp_path, run):
     with _writer(tmp_path), pytest.raises(ExecutionError, match="writer_busy"):
         run()

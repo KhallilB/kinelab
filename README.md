@@ -265,6 +265,38 @@ uv run --locked python -m kinelab.tracking --launch examples/verified-run/runs.t
 If a file changes, restore the approved evidence. If access changes, ask
 the host for a fresh review. Reconnect and repeat the check.
 
+### Return to the same comparison
+
+Ask “Which run missed the stop last time?” Keep the reference from the
+approved comparison. A newer run can become the default while the old
+revision remains available. No import or transcript is needed.
+
+After `uv sync --locked --extra mcp`, try the synthetic comparison.
+
+```sh
+launch="$PWD/examples/verified-run/runs.toml"
+python_bin="$PWD/.venv/bin/python"
+ref=$("$python_bin" -m kinelab.reopen --launch "$launch" --save --json |
+  "$python_bin" -c 'import json, sys; print(json.load(sys.stdin)["reference"])')
+"$python_bin" -m kinelab.reopen --launch "$launch" --resume "$ref" --json
+```
+
+Save the reference with the host. The command leaves the receipts in
+place and writes no session file. A successful open exits with 0. Check
+`summary.status` for the actual coverage result. This candidate missed
+the stop and added a turn, so the comparison is still blocked.
+
+For a fresh chat, use this temporary stdio command.
+
+```sh
+"$python_bin" -m kinelab.reopen --launch "$launch" --resume "$ref" --serve
+```
+
+Call `get_review` and use the new turn with `inspect_check` for
+`coverage`. The reference grants no access. If the evidence changed,
+restore the original files. If permission expired, ask the host to
+approve the comparison again.
+
 ### Ask a local MCP client for the same counts
 
 The host chooses a trusted catalog and one comparison. From the repository
@@ -636,6 +668,27 @@ If the result is unconfirmed, inspect the host and receipt before any new
 attempt. Never assign a fresh ID just to bypass missing proof. A verified
 receipt confirms the sample output only.
 
+### Resume a synthetic batch
+
+A Python host can resume two measurements after the first one finishes.
+Run this example from the test suite on a local POSIX host.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_batch.py
+```
+
+The host creates a `Shard` for each job ID, preview service and plan.
+Keep the original ordered tuple, absolute store, approval fingerprint
+and job states. Call `Batch(store, shards).resume` with the current
+approval and host state providers. Only the unfinished measurement runs
+after the interruption. The first receipt and output stay in place.
+
+Every step checks the inputs of all shards and verifies prior receipts.
+Use this for small batches. If a parent is revoked, stop before opening
+the checkpoint. If a claim is missing but a result remains, reconcile
+the original request with the host. If all local records disappear, the
+host must still know which jobs already ran.
+
 ### Run the temporary sample
 
 On a local POSIX host with `/usr/bin/wc`, use the explicit flag to
@@ -799,6 +852,30 @@ If sandbox-exec is absent or the profile fails, you get
 `isolation_unavailable`. Check the macOS runtime before retrying.
 There's no unrestricted fallback.
 
+## Read approved training windows
+
+A count of two lines cannot tell you which frames they describe. The
+[synthetic export](src/kinelab/test_capability.py) has a walk and a turn.
+The turn starts at frame 10 and ends at frame 20. On macOS, try the
+restricted export and reopen its receipt.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_capability.py
+```
+
+Each line has an interval ID, one tab and a JSON window, then a newline.
+The host must approve one source for training on the training split.
+Pass that admission, inventory and trusted reader to
+`kinelab.capability.export_windows` with `provider="cut", version="v1"`.
+This version identifies the adapter. Preview its fixed command with
+`preview_provider("cut", "v1")`. A preview never launches the tool.
+
+The macOS profile restricts the system command to a temporary copy.
+The reader checks each returned row against the original source and
+approved participants. Keep the original file and verify its receipt.
+Apply the quality and eligibility checks before training. An unsupported
+host stops with `isolation_unavailable`.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -852,6 +929,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
@@ -863,6 +941,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
+| Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
 | Check a later frame | [Frame example](#check-a-later-frame-in-chat) | MCP `cite_moment` | Keep the approved request in the host | `moment_unavailable` — verify both frames |
 | Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
@@ -880,6 +959,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
 | Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |

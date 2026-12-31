@@ -23,7 +23,13 @@ from .preview import (
     _call_provider,
     _require_approval,
 )
-from .publication import PublicationError, _project_directory, _publish, open_receipt
+from .publication import (
+    PublicationError,
+    _project_directory,
+    _publish,
+    _receipt_path,
+    open_receipt,
+)
 from .receipt import ReceiptError, resolve_receipt
 from .snapshot import SnapshotError
 
@@ -37,7 +43,7 @@ class Recovery:
 
 
 def _claim(
-    reference: Path, run_id: str, state: HostState
+    reference: Path, run_id: str, state: HostState, root: Path
 ) -> Literal["new", "existing", "unknown"]:
     payload = run_id.encode()
     try:
@@ -47,6 +53,15 @@ def _claim(
             return "existing"
     except FileNotFoundError:
         if state == "ready":
+            # A lost claim does not make an existing run safe to repeat.
+            for path in (root / run_id, _receipt_path(reference.parent, run_id)):
+                try:
+                    path.lstat()
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    return "unknown"
+                return "unknown"
             try:
                 _publish(reference, payload, conflict="request_exists")
                 return "new"
@@ -133,7 +148,7 @@ def recover_sample(
     state = _call_provider("state_unavailable", host_state)
     if stopped := _check_host(state, marker):
         return stopped
-    claim = _claim(reference, run_id, state)
+    claim = _claim(reference, run_id, state, selection.root)
     if claim == "unknown":
         return Recovery("unconfirmed")
     if claim == "new":
