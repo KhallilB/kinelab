@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator
@@ -24,6 +25,19 @@ class ExecutionError(RuntimeError):
     """The sample could not start or produce verified output."""
 
 
+class WriterBusy(ExecutionError):
+    """The project lock was unavailable before any producer could start."""
+
+
+def _plan_bytes(plan: Plan) -> bytes:
+    return json.dumps(asdict(plan), sort_keys=True).encode()
+
+
+def _input_digest(current: ValidatedExperiment) -> str:
+    (expected,) = current.plan.expected_inputs
+    return next(item.sha256 for item in current.inventory.sources if item.id == expected)
+
+
 def _check_paths(root: Path, fd: int | None = None) -> None:
     if root.resolve(strict=True) != root or (fd is not None and not os.path.samefile(root, fd)):
         raise ExecutionError("stale_root")
@@ -43,7 +57,7 @@ def _writer(root: Path) -> Iterator[int]:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise ExecutionError("writer_busy") from None
+            raise WriterBusy("writer_busy") from None
         yield fd
     finally:
         os.close(fd)
@@ -77,10 +91,20 @@ def _coverage(dataset_hash: str, evaluator: Artifact, window: str) -> bytes:
     ).encode("ascii")
 
 
-def _attach(current: ValidatedExperiment, store: Path, data: bytes, output: bytes) -> str:
+def _attach(
+    current: ValidatedExperiment,
+    store: Path,
+    data: bytes,
+    output: bytes,
+    reserved_run_id: str | None,
+) -> str:
     root = current.selection.root
     with ExitStack() as rollback:
-        folder = Path(mkdtemp(prefix="run-", dir=root))
+        if reserved_run_id is None:
+            folder = Path(mkdtemp(prefix="run-", dir=root))
+        else:
+            folder = root / reserved_run_id
+            folder.mkdir(mode=0o700)
         rollback.callback(shutil.rmtree, folder)
         receipt = _receipt(folder, current, data, output)
         try:
@@ -100,7 +124,6 @@ def _receipt(
 ) -> _RunReceipt:
     plan = current.plan
     (expected,) = plan.expected_inputs
-    source = next(item for item in current.inventory.sources if item.id == expected)
 
     def save(name: str, content: bytes) -> Artifact:
         path = folder / name
@@ -122,7 +145,7 @@ def _receipt(
         dataset=dataset,
         evaluator=evaluator,
         code=save("code", Path(__file__).read_bytes()),
-        policy=save("policy", json.dumps(asdict(plan), sort_keys=True).encode()),
+        policy=save("policy", _plan_bytes(plan)),
         environment_lock=save("environment", f"wc sha256 {binary}\n".encode()),
         seed=0,
         invocation=Invocation(
@@ -131,7 +154,7 @@ def _receipt(
         ),
         inputs=(),
         outputs=(save("bytes", output),),
-        plan=save("plan", _coverage(source.sha256, evaluator, expected)),
+        plan=save("plan", _coverage(_input_digest(current), evaluator, expected)),
         inventory=save("inventory", _coverage(dataset.sha256, evaluator, dataset.id)),
         model=ModelAbsent(kind="absent"),
     )
@@ -144,6 +167,7 @@ def execute_sample(
     is_approved: Callable[[str], bool],
     store: Path,
     cpu_slot: AbstractContextManager[None] | None = None,
+    reserved_run_id: str | None = None,
 ) -> str:
     """Enter the host's CPU slot before validating approval and taking the project lock."""
     with cpu_slot if cpu_slot is not None else nullcontext():
@@ -163,11 +187,18 @@ def execute_sample(
                 )
                 service.validate_execution(plan, is_approved)
                 _check_paths(root, fd)
+                if reserved_run_id is not None:
+                    if type(reserved_run_id) is not str or not re.fullmatch(
+                        r"run-[0-9a-f]{64}", reserved_run_id
+                    ):
+                        raise ExecutionError("invalid_run_id")
+                    if os.path.lexists(root / reserved_run_id):
+                        raise ExecutionError("run_exists")
                 output = _measure(data)
                 _check_paths(root, fd)
                 service.validate_execution(plan, is_approved)
                 _check_paths(root, fd)
-                return _attach(current, store, data, output)
+                return _attach(current, store, data, output, reserved_run_id)
         except SnapshotError:
             raise ExecutionError("invalid_input") from None
         except (OSError, subprocess.SubprocessError):

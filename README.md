@@ -382,6 +382,22 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+### Retry the temporary job
+
+Run `uv run --locked python examples/preview.py --retry-sample`.
+The example requests the same job twice in one temporary project. Expect
+17 bytes, a verified receipt and `same_run` set to true. Each invocation
+starts a new project.
+
+A host calling `recover_sample` must keep its original job ID, approval,
+plan and stable local receipt store. Only a new ready job starts work.
+A running job stays pending. Cancellation or failure marks the job interrupted.
+After a lost response, supply the same job to check its saved result.
+
+If the result is unconfirmed, inspect the host and receipt before any new
+attempt. Never assign a fresh ID just to bypass missing proof. A verified
+receipt confirms the sample output only.
+
 ### Run the temporary sample
 
 On a local POSIX host with `/usr/bin/wc`, use the explicit flag to
