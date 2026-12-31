@@ -599,6 +599,34 @@ If sandbox-exec is absent or the profile fails, you get
 `isolation_unavailable`. Check the macOS runtime before retrying.
 There's no unrestricted fallback.
 
+## Inspect the first measurement change
+
+Run these commands from a checkout with optional styles
+(`npm install --no-save --package-lock=false --ignore-scripts @kb.ui/css@0.17.0`)
+or read the same result in your terminal.
+
+```sh
+uv run --locked python examples/decision.py complete --html > decision.html
+uv run --locked python examples/decision.py missing
+uv run --locked python examples/decision.py unverified --json
+```
+
+Open `decision.html` locally. Delay fell from two minutes to zero.
+Arrival also fell, but this example prefers a later arrival. Open
+**Check interval stop** with Tab and Enter to see the preferred directions.
+The difference always subtracts baseline from candidate.
+
+Repeat the first command with `missing` to see the gap. The arrival time
+is missing, the delay is zero and departure is unchanged. Without both
+verified receipts, no change table appears. The synthetic files are
+temporary. Delete the HTML file when you're done.
+
+For a local host, pass the approved `comparison_evidence` and
+`preview_comparison` results into `decision_view` with one planned
+sample per measure and interval. Each mapped value must equal the exact
+decimal representation of its observation. A rounded approximation stops
+the comparison. The example illustrates display and verification only.
+
 ## Check for a loss across recordings
 
 Run `uv run --locked --extra analysis python examples/paired_loss.py`.
@@ -630,6 +658,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
+| Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
@@ -645,6 +674,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
