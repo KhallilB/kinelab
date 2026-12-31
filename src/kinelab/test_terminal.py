@@ -35,3 +35,24 @@ def test_refusal_explains_recovery_in_a_narrow_terminal(tmp_path, name, code, re
     assert "unchanged" in text and "\x1b" not in text
     assert str(candidate) not in result.stdout and "private-id" not in text
     assert max(map(len, text.splitlines())) <= 40
+
+
+def test_workspace_review_label_fits_a_narrow_terminal(tmp_path):
+    demo = Path(__file__).parents[2] / "examples" / "workspaces" / "layers.toml"
+    label = "動作の確認" * 6
+    workspace = tmp_path / "workspace.toml"
+    workspace.write_text(demo.read_text().replace("Loop seam", label), encoding="utf-8")
+
+    result = run(
+        ["kinelab", "workspace", workspace],
+        env={**os.environ, "COLUMNS": "40"},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert "ID: wrap" in result.stdout
+    assert "".join(char for char in result.stdout if char in label) == label
+    for line in result.stdout.splitlines():
+        columns = len(line) + sum(char in label for char in line)
+        assert columns <= 40

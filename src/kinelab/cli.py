@@ -4,14 +4,18 @@ import shutil
 import textwrap
 import tomllib
 from pathlib import Path
+from unicodedata import east_asian_width
 
 from .feedback import next_step
 from .pairing import Coverage, compare
 from .workspace import Workspace
 
 
-def line(message: str) -> None:
-    print(textwrap.fill(message, width=shutil.get_terminal_size().columns))
+def line(message: str, *, wide: bool = False) -> None:
+    width = shutil.get_terminal_size().columns
+    if wide:
+        width = max(1, width // 2)
+    print(textwrap.fill(message, width=width))
 
 
 def invalid_input(role: str, error: Exception, as_json: bool) -> int:
@@ -48,7 +52,10 @@ def show_workspace(path: Path, as_json: bool) -> int:
         if not view["reviews"]:
             line("This project lists no reviews.")
         for review in view["reviews"]:
-            line(f"Review: {review['label']} (ID: {review['id']}, uses {review['capability']})")
+            label = review["label"]
+            wide = any(east_asian_width(char) in {"W", "F", "A"} for char in label)
+            line(f"Review: {label}", wide=wide)
+            line(f"ID: {review['id']} (uses {review['capability']})")
     return 0
 
 
