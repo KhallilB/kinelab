@@ -66,14 +66,14 @@ if __name__ == "__main__":
     </svg>
     <b>Kinelab</b> · Synthetic example
   </p>
-  <h1>Did both runs cover the plan?</h1>
-  <p>Compare each run with the same plan. A missing interval can hide a failure.</p>
+  <h1>Test coverage before and after restoring the stop</h1>
+  <p>The plan lists a walk, a turn and a stop. The first candidate leaves out the stop.</p>
   <article>
     {panel("Incomplete run", partial)}
     {panel("After restoring the interval", complete)}
   </article>
-  <details><summary>What does a match tell me?</summary>
-    <p>Both lists cover the planned intervals and declare the same split, dataset and
-    evaluator. This check cannot verify file contents or tell you which animation is better.</p>
+  <details><summary>What a match means</summary>
+    <p>Both runs list the planned intervals, test group, dataset hash and scoring tool hash.
+    Verify the source files and review the animation separately.</p>
   </details>
 </main></html>""")

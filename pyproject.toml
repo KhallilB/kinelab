@@ -1,7 +1,7 @@
 [project]
 name = "kinelab"
 version = "0.1.0.dev0"
-description = "Local preflight checks for paired motion experiments"
+description = "Preview motion projects and check animation test coverage locally"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
