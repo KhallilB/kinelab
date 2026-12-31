@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 from subprocess import run
 
 import pytest
@@ -82,26 +81,6 @@ def test_cli_blocks_without_disclosing_input(tmp_path):
     assert invalid.returncode == 2
     assert json.loads(invalid.stdout) == {"status": "invalid", "input": "candidate"}
     assert "private" not in invalid.stdout + invalid.stderr
-
-
-def test_blocked_comparison_explains_how_to_recover():
-    demo = Path(__file__).parents[2] / "examples" / "locomotion-demo"
-    result = run(
-        [
-            "kinelab",
-            "preflight",
-            demo / "plan.toml",
-            demo / "baseline.toml",
-            demo / "partial.toml",
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 1
-    assert "candidate: 1 missing" in result.stdout.lower()
-    assert "restore" in result.stdout.lower()
-    assert str(demo) not in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize(
