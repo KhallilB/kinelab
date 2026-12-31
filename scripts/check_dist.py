@@ -1,0 +1,46 @@
+"""Check both archive inventories before installing a local build."""
+
+import sys
+import tarfile
+import tomllib
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+VERSION = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+ROOT = f"kinelab-{VERSION}"
+MODULES = {
+    "kinelab/__init__.py",
+    "kinelab/cli.py",
+    "kinelab/pairing.py",
+    "kinelab/workspace.py",
+}
+
+
+def check(files: list[str], expected: set[str]) -> None:
+    observed = Counter(files)
+    invalid = [name for name, count in observed.items() if count != 1 or name not in expected]
+    missing = expected - observed.keys()
+    if invalid or missing:
+        raise SystemExit(
+            f"Unexpected or duplicate files {invalid!r}, missing {sorted(missing)!r}"
+        )
+
+
+dist = Path(sys.argv[1])
+with tarfile.open(dist / f"{ROOT}.tar.gz") as archive:
+    source = {"LICENSE", "README.md", "pyproject.toml", "PKG-INFO"}
+    source.update(f"src/{module}" for module in MODULES)
+    files = []
+    for item in archive:
+        if item.isdir():
+            continue
+        if not item.isfile():
+            raise SystemExit(f"Unexpected archive member {item.name!r}")
+        files.append(item.name)
+    check(files, {f"{ROOT}/{path}" for path in source})
+
+with zipfile.ZipFile(dist / f"{ROOT}-py3-none-any.whl") as wheel:
+    metadata = {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE"}
+    expected = MODULES | {f"{ROOT}.dist-info/{name}" for name in metadata}
+    check([item.filename for item in wheel.infolist() if not item.is_dir()], expected)
