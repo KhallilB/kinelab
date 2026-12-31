@@ -1,0 +1,37 @@
+schema = "comparison-catalog-v1"
+
+[comparisons.stop]
+project = "movement"
+registry = "projects.toml"
+
+[comparisons.stop.baseline]
+receipt = "receipt.json"
+sha256 = "4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864"
+
+[comparisons.stop.candidate]
+receipt = "candidate.json"
+sha256 = "7b48c3d7a6483f6332126d9ee16d25cdc804882496c826c11d585f53106571cf"
+
+[comparisons.partial]
+project = "movement"
+registry = "projects.toml"
+
+[comparisons.partial.baseline]
+receipt = "receipt.json"
+sha256 = "4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864"
+
+[comparisons.partial.candidate]
+receipt = "alternate.json"
+sha256 = "87d5cfe11c1684d79e4820d6761b9e43e615851d1d37078e9d99df4168253128"
+
+[comparisons.stale]
+project = "movement"
+registry = "projects.toml"
+
+[comparisons.stale.baseline]
+receipt = "receipt.json"
+sha256 = "4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864"
+
+[comparisons.stale.candidate]
+receipt = "candidate.json"
+sha256 = "87d5cfe11c1684d79e4820d6761b9e43e615851d1d37078e9d99df4168253128"

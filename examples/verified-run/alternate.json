@@ -1,0 +1,64 @@
+{
+  "schema": "run-receipt-v1",
+  "run_id": "turn-01",
+  "project": "movement",
+  "dataset": {
+    "id": "motion",
+    "path": "motion.csv",
+    "size": 28,
+    "sha256": "c0a2712be51736bdc586ef3df52edaad2fb41991ac0d650c2175400e8f17c2a6"
+  },
+  "evaluator": {
+    "id": "scoring",
+    "path": "scoring.txt",
+    "size": 58,
+    "sha256": "93ec017889dcdf8e0133b52b89289a4a2aaad5725a86375d7f14e28bd35dbafd"
+  },
+  "code": {
+    "id": "measure",
+    "path": "measure.txt",
+    "size": 58,
+    "sha256": "2a814b4256b7f9b587b551dea04fce2c7164c9c8c2092b83b14f397e793cd2eb"
+  },
+  "policy": {
+    "id": "use",
+    "path": "projects.toml",
+    "size": 110,
+    "sha256": "0b0a059623807e8592a29a0c39752291a4318f6784d46ff07aa0ba4a7c9f006a"
+  },
+  "environment_lock": {
+    "id": "environment",
+    "path": "environment.txt",
+    "size": 46,
+    "sha256": "89d32d4c64a63620491a2818fd5adb94dad5a3e08410807328deb884d013e63f"
+  },
+  "seed": 0,
+  "invocation": {
+    "entrypoint": "measure",
+    "arguments": []
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "id": "result",
+      "path": "alternate.csv",
+      "size": 23,
+      "sha256": "ea62d68479839bd2415a6d93e865bbf60fcefb6219f0daf4451e301718677763"
+    }
+  ],
+  "plan": {
+    "id": "plan",
+    "path": "plan.toml",
+    "size": 227,
+    "sha256": "31c63f961aab30a1a88d62c89dbed0b1d00bdd658723d2ad6b0c92a34f272364"
+  },
+  "inventory": {
+    "id": "inventory",
+    "path": "alternate.toml",
+    "size": 227,
+    "sha256": "3d49c42cfc65b7629d0dd87c7c1dee49a44c26d4bb59644da23f87d969176fdc"
+  },
+  "model": {
+    "kind": "absent"
+  }
+}
