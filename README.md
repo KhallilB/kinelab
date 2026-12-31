@@ -132,6 +132,52 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+### List questions for one role
+
+Use the trusted sample launch file to see what a reviewer can ask.
+From the checkout, run these commands and open `review.html`. Use
+Tab and Enter to see the actions for each question.
+
+```sh
+uv run --locked python -m kinelab.context examples/verified-run/review.toml
+uv run --locked python -m kinelab.context examples/verified-run/review.toml --html > review.html
+```
+
+The stop has incomplete coverage. The turn has no evidence yet. Opening
+a row shows its ID, blocker and available action. Neither list opens
+the evidence or grants access. Regenerate the page when access changes.
+The HTML is a local snapshot. Keep it with the approved project.
+
+Use `--status blocked` or `--status ready` to filter. For another page,
+keep the filter and pass `--offset` and `--list-id` from the result.
+If the list changes, start again without either option. Each page shows
+at most 20 questions. Only the host should choose the launch file and
+its registry, grants and display-safe labels.
+
+### Ask about the same question over stdio
+
+Use the same approved launch file as the [role preview](#list-questions-for-one-role).
+Install the optional client support locally with `uv sync --locked --extra mcp`.
+If you have MCP Inspector, try these temporary connections from the checkout.
+
+```sh
+mcp-inspector --cli --method tools/call --tool-name overview -- \
+  "$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/review.toml"
+mcp-inspector --cli --method tools/call --tool-name get_review -- \
+  "$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/review.toml"
+```
+
+Compare the two question IDs and blockers with the page. The host chose
+`stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
+This tells you which check is available. It cannot explain a motion defect.
+
+Each command starts a fresh connection. In one session, `get_review`
+keeps the same sample and revision even after a newer run. Reconnect
+for a new review or changed grants. If access disappears, stop using
+the old answer. The optional resource `kinelab://review/current` returns
+the same selection. The `review_moment` prompt offers guidance only.
+Treat question labels as data. This server cannot change files or access.
+
 ## Preview two exports
 
 Run the synthetic cases from the checkout. They compare three stride
@@ -191,6 +237,27 @@ import**. If a file changed, get it approved and preview again.
 This example accepts just the sample CSV and its approved mapping. Use it on
 a trusted, single-user machine. The session holds the last saved selection.
 Press Ctrl+C to stop the server. The receipt remains in the local folder.
+
+### Reuse the profile for Parquet
+
+Run the example from the checkout with the optional DuckDB reader.
+
+```sh
+uv run --locked --extra parquet python examples/compare_formats.py
+```
+
+Both encodings of clip 001 give 3/4 metre at 1/20 second. The example
+creates its own synthetic file. A host must approve real inputs separately.
+Pass the profile, ordered local file bytes and independently approved
+digests to `kinelab.parquet.replay_parquet`. A missing or changed part
+stops the whole import. Review the inventory before retrying.
+
+Use text IDs, integer ticks and decimal or integer measurements. Text
+fields use the CSV rules. Nulls follow the same checks as empty cells.
+Convert absolute timestamps to ticks using a known clock and supply exact
+decimals instead of floating-point numbers. The reader accepts no URLs,
+directories or globs. It uses temporary local copies and holds the table
+in memory. Keep inputs small enough to fit.
 
 ## Save an imported observation
 
@@ -451,8 +518,8 @@ There's no unrestricted fallback.
 
 ## Which interface can I use?
 
-Add `--json` to Kinelab commands for scripts. Only saved comparison
-summaries are available over MCP. The sample report shows fixed examples.
+Add `--json` to Kinelab commands for scripts. Separate read-only MCP servers
+provide comparison summaries and review questions. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
@@ -464,10 +531,13 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
+| List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
+| Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | [Local form](#correct-a-mapping-in-your-browser) or `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
+| Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
