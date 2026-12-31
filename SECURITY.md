@@ -1,9 +1,11 @@
-# Security
+# Report a security issue
 
-Use [private vulnerability reporting](https://github.com/KhallilB/kinelab/security/advisories/new)
-for security issues affecting the current development branch. If reporting is
-unavailable, ask a maintainer to enable it without disclosing details publicly.
+[Send a private report](https://github.com/KhallilB/kinelab/security/advisories/new)
+for issues on the current development branch. If the form is unavailable,
+ask a maintainer to enable it. Keep the details private.
 
-Include the affected revision, the impact and a minimal synthetic example.
-Remove credentials, private file paths and original datasets. Use only trusted
-local TOML files. A coverage match doesn't authenticate data or authorize access.
+Include the revision, who could be affected and a small example with invented
+data. Remove credentials, personal paths and real datasets.
+
+Only open TOML files you trust. A coverage match doesn't verify the underlying
+files or grant access to them.

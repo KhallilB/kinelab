@@ -3,7 +3,8 @@ import json
 import tomllib
 from pathlib import Path
 
-from .pairing import Comparison, Coverage, compare
+from .feedback import next_step
+from .pairing import Coverage, compare
 from .workspace import Workspace
 
 
@@ -27,14 +28,6 @@ def show_workspace(path: Path, as_json: bool) -> int:
         for review in view["reviews"]:
             print(f"{review['label']} · {review['id']} · {review['capability']}")
     return 0
-
-
-def next_step(result: Comparison) -> str:
-    if result.status == "matched":
-        return "The lists match. Verify the source files before comparing scores."
-    if result.baseline.missing or result.candidate.missing:
-        return "Restore the missing intervals or rerun the incomplete test."
-    return "Check the extra intervals and changed fields against the original plan."
 
 
 def main() -> int:

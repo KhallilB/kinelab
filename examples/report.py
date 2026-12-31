@@ -4,7 +4,7 @@ import tomllib
 from html import escape
 from pathlib import Path
 
-from kinelab.cli import next_step
+from kinelab.feedback import next_step
 from kinelab.pairing import Comparison, Coverage, compare
 
 
