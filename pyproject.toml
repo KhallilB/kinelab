@@ -34,3 +34,8 @@ extend-select = ["I", "UP", "B"]
 [project.urls]
 Repository = "https://github.com/KhallilB/kinelab"
 Issues = "https://github.com/KhallilB/kinelab/issues"
+
+[project.optional-dependencies]
+mcp = [
+    "mcp==2.4.1",
+]
