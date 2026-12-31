@@ -171,6 +171,9 @@ Compare the two question IDs and blockers with the page. The host chose
 `stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
 This tells you which check is available. It cannot explain a motion defect.
 
+To test discovery and removal without touching your client settings,
+try the [temporary Inspector check](examples/trial-client.md).
+
 Each command starts a fresh connection. In one session, `get_review`
 keeps the same sample and revision even after a newer run. Reconnect
 for a new review or changed grants. If access disappears, stop using
