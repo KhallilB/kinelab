@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
+from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
 from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
@@ -27,10 +28,13 @@ async def serve(
     job: JobReview | None = None,
     resume: Resume | None = None,
     incidents: IncidentReview | None = None,
+    inspection: Inspection | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
-    await _serve(connection, job=job, incidents=incidents, pending=pending)
+    await _serve(
+        connection, job=job, incidents=incidents, inspection=inspection, pending=pending
+    )
 
 
 async def _serve(
@@ -38,6 +42,7 @@ async def _serve(
     *,
     job: JobReview | None = None,
     incidents: IncidentReview | None = None,
+    inspection: Inspection | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
     try:
@@ -78,6 +83,14 @@ async def _serve(
         },
     )
     incident.input_schema["required"] = ["turn_ref", "direction"]
+    neighbors = tool(
+        "inspect_neighbors",
+        "Read source positions before, at and after a review_incident event_ref. Estimate and uncertainty refer to the candidate object in the same units. Planned frames are predictions. Null means unknown. Never interpolate gaps.",
+        {"turn_ref": {"type": "string"}, "event_ref": {"type": "string"}},
+    )
+    neighbors.input_schema["required"] = ["turn_ref", "event_ref"]
+    if inspection:
+        incidents = inspection.incidents
     check_fields = {
         "turn_ref": {"type": "string"},
         "check_id": {"type": "string", "enum": connection.inspection_ids()},
@@ -122,6 +135,8 @@ async def _serve(
             tools.append(review)
             if permitted(connection, incidents):
                 tools.append(incident)
+                if inspection:
+                    tools.append(neighbors)
             if (
                 pending
                 and pending.cite(connection, connection.get_review().get("turn_ref"))["status"]
@@ -147,6 +162,12 @@ async def _serve(
             <= incident.input_schema["properties"].keys()
         ):
             result = review_incident(connection, incidents, **args)
+        elif (
+            params.name == neighbors.name
+            and inspection
+            and args.keys() == {"turn_ref", "event_ref"}
+        ):
+            result = inspect_neighbors(connection, inspection, **args)
         elif params.name == moment.name and pending and args.keys() == {"turn_ref"}:
             result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
