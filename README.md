@@ -132,6 +132,28 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+### List questions for one role
+
+Use the trusted sample launch file to see what a reviewer can ask.
+From the checkout, run these commands and open `review.html`. Use
+Tab and Enter to see the actions for each question.
+
+```sh
+uv run --locked python -m kinelab.context examples/verified-run/review.toml
+uv run --locked python -m kinelab.context examples/verified-run/review.toml --html > review.html
+```
+
+The stop has incomplete coverage. The turn has no evidence yet. Opening
+a row shows its ID, blocker and available action. Neither list opens
+the evidence or grants access. Regenerate the page when access changes.
+The HTML is a local snapshot. Keep it with the approved project.
+
+Use `--status blocked` or `--status ready` to filter. For another page,
+keep the filter and pass `--offset` and `--list-id` from the result.
+If the list changes, start again without either option. Each page shows
+at most 20 questions. Only the host should choose the launch file and
+its registry, grants and display-safe labels.
+
 ## Preview two exports
 
 Run the synthetic cases from the checkout. They compare three stride
@@ -343,6 +365,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
+| List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` | Choose a trusted launch file | `list_changed` — restart from the first page |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
