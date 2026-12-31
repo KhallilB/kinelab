@@ -60,6 +60,35 @@ If the check is unavailable, confirm access and reconnect using the
 approved launch file. For a changed input, restore the approved bytes or
 request a new review. Never reuse a reference across connections.
 
+### Find the first violation
+
+Ask “Where did drift first exceed the limit?” Then ask “What happened
+next?” This example adds synthetic diagnostics to the approved stop.
+These readings cannot fill a gap in the candidate export.
+
+```sh
+uv run --locked python examples/review_incidents.py
+```
+
+Enter each command on its own line. Use `first` to find tick 8. Drift rose
+from 1 to 3 mm against a 2 mm maximum. Use `next` to reach tick 10.
+The reading is 5 mm. The previous value is unknown because frame 9 is
+missing. Use `filter speed` to hide all three violations. No speed readings
+are available. Use `clear` to return to tick 10. Only `seek` moves the
+sample playback cursor. Use `quit` to exit. Add `--json` for structured output.
+
+For a temporary chat session after syncing the MCP extra, run
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_incidents.py" --serve
+```
+
+Call `get_review`, then `review_incident` with the current `turn_ref` and
+`direction` set to `first`. Include the returned `event_ref` for `next`
+or `previous`. Use `current` and the same reference to check a `metric`
+filter. Omit the filter to clear it. Check the total, gaps and measurement
+support before interpreting a count. Chat cannot move playback.
+
 ### Follow a number back to both runs
 
 Ask “Both values fell. Did both improve?” Then ask “Where did that
@@ -888,6 +917,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
+| Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
