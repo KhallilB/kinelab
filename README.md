@@ -358,6 +358,29 @@ The viewer is optional. Use the plain text example above without it.
 A host must authorize diagnostic access before loading and again before
 saving. Use a trusted local folder. Existing recordings stay unchanged.
 
+## Find a layer reset
+
+Open the loop question and compare the observed frames with the planned clocks.
+
+```sh
+uv run --locked kinelab workspace examples/workspaces/layers.toml --json
+uv run --locked python examples/compare_layers.py
+uv run --locked python examples/compare_layers.py --json
+```
+
+Two facings at six ticks per second need 24 samples over two seconds.
+The short exports each miss 12 samples. In the full control, the front
+layer loops after one second while the back layer takes two seconds.
+
+The reset example covers every sample. At tick 6 on the left, the back
+layer should show frame 2. The candidate shows frame 0. Check both
+exports against the plan because they can share the same timing error.
+The result describes frame timing only.
+
+For trimmed recordings, `map_pose` adds the lead-in before matching
+an exact source tick. Intermediate samples have no corresponding tick.
+Clock alignment alone cannot prove that a source observation exists.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -438,6 +461,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |

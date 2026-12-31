@@ -21,6 +21,7 @@ MODULES = {
     "kinelab/feedback.py",
     "kinelab/ingest.py",
     "kinelab/hypothesis.py",
+    "kinelab/layer_coverage.py",
     "kinelab/mapping.py",
     "kinelab/mcp.py",
     "kinelab/observations.py",
