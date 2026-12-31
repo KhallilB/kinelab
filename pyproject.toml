@@ -43,3 +43,6 @@ Issues = "https://github.com/KhallilB/kinelab/issues"
 mcp = [
     "mcp==2.4.1",
 ]
+recording = [
+    "rerun-sdk==0.47.0",
+]

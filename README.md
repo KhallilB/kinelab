@@ -241,6 +241,37 @@ The Python host must check the caller and study stage, then supply verified
 evidence for the exact project, recording revision and interval. A rater
 without diagnostic access gets no event text.
 
+## Inspect the handoff in Rerun
+
+From the checkout, export a second synthetic window to a new local file.
+This example includes a recorded sample after the exchange, then a gap.
+
+```sh
+uv run --locked --extra recording python - <<'SAMPLE'
+from pathlib import Path
+from kinelab.recording import export_recording
+from kinelab.test_recording import synthetic_recording
+
+sample = synthetic_recording()
+result = export_recording(
+    sample.events.window, Path("exchange.rrd"), first_sample=7,
+    can_inspect=lambda window: window == sample.events.window,
+    load=lambda window: sample,
+)
+print(result.event_text)
+SAMPLE
+```
+
+Use a separate local profile with analytics disabled before opening the file
+in Rerun 0.47.0. Choose `displayed_sample` and pause at 8. The receiver grips
+at source tick 4, 2/15 second. The chart shows 6.5 N against a 5 N limit.
+Step to 9 for the next recorded pose and 10 for a gap. The chart keeps the
+whole series in view. Read the sample text for the current value.
+
+The viewer is optional. Use the plain text example above without it.
+A host must authorize diagnostic access before loading and again before
+saving. Use a trusted local folder. Existing recordings stay unchanged.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -301,6 +332,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 |---|---|---|---|---|
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
