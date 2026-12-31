@@ -197,3 +197,31 @@ def test_pinned_summary_cannot_follow_catalog_or_permission_changes(tmp_path):
     registry.write_text(original)
     assert refused().code == "project_denied"
     assert summary.pin_comparison(catalog, "stop")().status == "matched"
+
+
+@pytest.mark.parametrize(
+    "separate,code", [(True, "project_changed"), (False, "artifact_changed")]
+)
+def test_pinned_read_withholds_counts_when_policy_changes(
+    tmp_path, monkeypatch, separate, code
+):
+    root = copytree(EXAMPLE, tmp_path / "sample")
+    catalog = root / "comparisons.toml"
+    grant = root / "projects.toml"
+    if separate:
+        grant = root / "grant.toml"
+        grant.write_bytes((root / "projects.toml").read_bytes())
+        catalog.write_text(catalog.read_text().replace("projects.toml", "grant.toml"))
+    read = summary.pin_comparison(catalog, "stop")
+    assert read().status == "matched"
+    resolve = summary.resolve_receipt
+
+    def change_policy(*args, **kwargs):
+        result = resolve(*args, **kwargs)
+        grant.write_text(grant.read_text().replace("demo-v1", "demo-v2"))
+        return result
+
+    monkeypatch.setattr(summary, "resolve_receipt", change_policy)
+    result = read()
+    assert result.code == code
+    assert result.coverage is None
