@@ -368,6 +368,22 @@ Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
 
+## Reopen a blind sequence
+
+Run `uv run --locked python examples/blind_trials.py` to create and reopen
+a temporary study. You see six trials for one rater. Each trial has three
+random tokens. A new demonstration creates fresh tokens.
+
+The example simulates approval and receipt checks. In your host, authenticate
+the rater, verify both runs and pass their IDs and an independently approved
+protocol digest to `assign_trials`. Retain the private store and protocol.
+Give the client only `trials_for` that rater. Keep the seed, filenames,
+source labels and answer key on the server.
+
+The two raters see opposite sides for each source. Each sees the candidate
+on the left three times. Repeated frames count against the reuse cap and
+add no trials. This example collects no responses.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -589,6 +605,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
+| Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
