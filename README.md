@@ -132,6 +132,25 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+## Preview two exports
+
+Run the synthetic cases from the checkout. They compare three stride
+measurements recorded at different frame rates. Removing the same row
+from both exports still stops the comparison.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_compare_preview.py
+```
+
+Call `preview_comparison` with the host's independently approved project,
+plan and full sample list. Use trusted dataset and evaluator declarations
+for each export digest. These describe the source. The preview cannot
+prove which evaluator ran.
+
+Review each mapping, its units and exact sample times. If a row has the
+wrong unit, correct that export and renew its approval. Keep the other
+selection and retry. The preview saves nothing and does not score a run.
+
 ## Replay a column mapping
 
 You can reuse a reviewed TOML profile when a source uses different column names,
@@ -307,6 +326,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
+| Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
