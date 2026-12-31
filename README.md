@@ -58,4 +58,42 @@ also match the plan.
 The command compares the values in three TOML files. Verify the source
 data and scoring tool before comparing scores.
 
+## Verify a saved result
+
+From the repository root, check the [synthetic stop](examples/verified-run/).
+The result records 3 mm of heel drift. The receipt lists the files for this run.
+Use the expected digest below to detect changes to the receipt itself.
+
+```sh
+uv run --locked kinelab verify receipt.json \
+  --registry examples/verified-run/projects.toml --project movement \
+  --sha256 4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864 --json
+```
+
+Expect `verified` and exit 0. Leave out `--sha256` to check the files against
+the receipt alone. Expect `self_consistent` and exit 1. Neither check proves
+the measurement is accurate.
+
+For your own project, use a registry you trust and keep the original digest
+separate from the run. A replacement receipt can include new file hashes.
+Don't use a digest supplied alongside a replacement to approve it.
+
+## Choose a review question
+
+[Open the offline review example](CONTRIBUTING.md#preview-review-questions)
+to explore four questions about the movement project. Choose the missing
+interval question and use the files above to check the answer. The page
+shows instructions and leaves your files unchanged.
+
+## Which interface can I use?
+
+Add `--json` to each command for scripts. MCP tools are unavailable for all
+three tasks. The sample report shows fixed examples.
+
+| Task | Screen | Command | Your decision | If the check stops |
+|---|---|---|---|---|
+| List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
+| Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
+| Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
+
 [Contribute to Kinelab](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [Apache-2.0](LICENSE)

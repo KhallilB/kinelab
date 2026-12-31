@@ -79,3 +79,26 @@ uv run --locked python scripts/check_dist.py dist
   and credentials. Include `uv.lock` when dependencies change.
 - Explain what changed, how you checked it and what you couldn't verify.
   Link a public issue if one exists.
+
+## Preview review questions
+
+From the root, generate the synthetic review and open `review.html` in a browser.
+Choose a question with Tab and Enter. The examples refer to files in
+[locomotion-demo](examples/locomotion-demo/). You can read the questions and
+instructions offline with scripts disabled.
+
+```sh
+uv run --locked python examples/review.py > review.html
+```
+
+For the shared styles, use the approved [KBUI CSS 0.17.0](https://www.npmjs.com/package/@kb.ui/css/v/0.17.0)
+release from npm. It is optional and stays outside the Python distributions.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts @kb.ui/css@0.17.0
+```
+
+Keep the [MIT license](examples/KBUI-LICENSE.txt) with the stylesheet.
+The page loads the package from disk before [Kinelab CSS](examples/kinelab.css).
+To remove it, run `npm uninstall --no-save --package-lock=false --ignore-scripts @kb.ui/css`
+in this checkout. Refresh the page to check the fallback.
