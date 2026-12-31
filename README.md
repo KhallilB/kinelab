@@ -60,6 +60,44 @@ If the check is unavailable, confirm access and reconnect using the
 approved launch file. For a changed input, restore the approved bytes or
 request a new review. Never reuse a reference across connections.
 
+### Follow a number back to both runs
+
+Ask “Both values fell. Did both improve?” Then ask “Where did that
+number come from?” Try the synthetic timing review in one session.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py timing
+uv run --locked --extra mcp python examples/ask_review.py missing
+```
+
+In the first session, both readings refer to the stop at source frame 8,
+revision `timing-v1`. The scored interval starts there at 0 seconds.
+Delay fell from 2 to 0 min. Lower is better for delay. Arrival fell
+from 3 to 2 min. Higher is better for arrival. The candidate lost 1 min
+on that measure. The readings cannot explain why.
+
+In the second session the candidate arrival is missing. Its revision is
+`timing-v1-missing`. Coverage is complete, but one measurement is absent.
+The recorded zero for delay stays visible. Restore the missing reading
+before interpreting either change. Compare the [local example](examples/decision.py)
+with `uv run --locked python examples/decision.py missing`.
+
+For a temporary chat connection, use this command after the local sync above.
+Append `missing` for the incomplete case. Each launch prepares a temporary
+copy of the synthetic comparison and removes it on normal exit.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_measurements.py"
+```
+
+Discover the permitted checks. Call `get_review` once, then use its
+`turn_ref` with `inspect_check` for `delay` and `arrival` separately.
+Read the signed change as candidate minus baseline. Keep `sample` and
+`unit` separate from `scored_offset_seconds`. Only these two measurements
+are shared. The host binds one interval and one offset. A blocked
+measurement returns an error with structured guidance and no direction.
+Close the session on an unavailable check or a stale input.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -661,6 +699,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |

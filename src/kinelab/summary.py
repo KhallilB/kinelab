@@ -168,6 +168,20 @@ def _require_unchanged(root: Path, snapshot: Snapshot, limit: int, code: str) ->
 def pin_comparison(
     catalog: Path, alias: str, *, review: tuple[Path, Selection] | None = None
 ) -> Callable[[], ComparisonSummary]:
+    read = pin_comparison_evidence(catalog, alias, review=review)
+    return lambda: read().summary
+
+
+@dataclass(frozen=True)
+class ComparisonEvidence:
+    summary: ComparisonSummary
+    receipts: tuple[_RunReceipt, _RunReceipt] | None = None
+    plan: Coverage | None = None
+
+
+def pin_comparison_evidence(
+    catalog: Path, alias: str, *, review: tuple[Path, Selection] | None = None
+) -> Callable[[], ComparisonEvidence]:
     """A new grant or catalog requires a new connection."""
     try:
         entry, snapshot = _entry(catalog, alias)
@@ -181,15 +195,8 @@ def pin_comparison(
     except _Refusal as error:
         if review is not None:
             raise PermissionError("unavailable") from None
-        return partial(_refusal, str(error))
-    return partial(comparison_summary, catalog, alias, pin=(snapshot, selected))
-
-
-@dataclass(frozen=True)
-class ComparisonEvidence:
-    summary: ComparisonSummary
-    receipts: tuple[_RunReceipt, _RunReceipt] | None = None
-    plan: Coverage | None = None
+        return partial(ComparisonEvidence, _refusal(str(error)))
+    return partial(comparison_evidence, catalog, alias, pin=(snapshot, selected))
 
 
 def _compare(
