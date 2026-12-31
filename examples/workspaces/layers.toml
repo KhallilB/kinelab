@@ -1,0 +1,8 @@
+schema = "workspace-v1"
+project = "layers"
+capabilities = ["assets", "timeline"]
+
+[[reviews]]
+id = "wrap"
+label = "Loop seam"
+capability = "timeline"

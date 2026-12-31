@@ -1,0 +1,8 @@
+schema = "workspace-v1"
+project = "movement"
+capabilities = ["assets", "timeline", "events", "comparison", "research"]
+
+[[reviews]]
+id = "contact"
+label = "Heel contact"
+capability = "events"
