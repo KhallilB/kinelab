@@ -163,3 +163,111 @@ summary:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .questions details[open] summary { color: var(--cobalt); }
 .questions details[open] summary::after { transform: rotate(225deg); }
 .questions details p { margin: 0; padding: .875rem 1rem 1.5rem clamp(1rem, 5vw, 3.5rem); }
+
+.workspace-controls, #destinations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.workspace-controls {
+  margin-top: 1.75rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.workspace-controls label { margin-right: .5rem; font-weight: 600; }
+#workspace :is(select, button) {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  background: var(--paper);
+  color: var(--cobalt);
+  border: 1px solid var(--rule);
+  border-radius: var(--kb-radius-md, .5rem);
+  cursor: pointer;
+}
+
+#workspace select { min-width: min(12rem, 100%); color: var(--ink); }
+#workspace :is(button, select):hover { border-color: var(--cobalt); }
+#workspace :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+#workspace :is(#open, #export) { background: var(--cobalt); color: var(--paper); }
+#workspace :is(#open, #export):hover { text-decoration: underline; }
+#status { color: var(--muted); font-size: .9375rem; margin: 0 0 1rem; }
+
+#destinations { border-bottom: 1px solid var(--rule); }
+#destinations button {
+  padding-inline: .625rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+#destinations [aria-current="page"] { color: var(--cobalt); border-color: currentColor; }
+#view { margin-top: 2rem; }
+#view h2 { width: fit-content; font-size: 1.5rem; }
+#view p { margin-block: .5rem 1rem; color: var(--muted); max-width: 62ch; }
+#view .questions { margin-block: 1rem; }
+#view .questions button {
+  counter-increment: question;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: var(--ink);
+  text-align: start;
+}
+
+#view .questions button::before {
+  flex: none;
+  content: counter(question, decimal-leading-zero) / "";
+  font-variant-numeric: tabular-nums;
+  font-size: .875rem;
+  color: var(--muted);
+}
+#view .questions button:hover { text-decoration: underline; }
+#view .questions button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--cobalt) 6%, var(--paper));
+  color: var(--cobalt);
+  box-shadow: inset 3px 0 currentColor;
+}
+#detail h3 { margin: 1.5rem 0 0; }
+#brief {
+  padding: 1rem;
+  background: color-mix(in srgb, var(--cobalt) 6%, var(--paper));
+  font-size: .875rem;
+}
+
+#confirm {
+  max-width: min(28rem, 90vw);
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: .75rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (max-width: 38rem) {
+  #destinations {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  }
+  #destinations button { text-align: start; }
+  #workspace :is(#choose, #resume) { width: 100%; }
+  #workspace select { flex: 1; }
+}
+
+#confirm::backdrop { background: rgb(8 15 32 / 55%); }
+@media (forced-colors: active) {
+  #workspace :is([aria-current="page"], [aria-pressed="true"]) { text-decoration: underline; }
+}
