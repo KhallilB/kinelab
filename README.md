@@ -132,6 +132,25 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+## Preview two exports
+
+Run the synthetic cases from the checkout. They compare three stride
+measurements recorded at different frame rates. Removing the same row
+from both exports still stops the comparison.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_compare_preview.py
+```
+
+Call `preview_comparison` with the host's independently approved project,
+plan and full sample list. Use trusted dataset and evaluator declarations
+for each export digest. These describe the source. The preview cannot
+prove which evaluator ran.
+
+Review each mapping, its units and exact sample times. If a row has the
+wrong unit, correct that export and renew its approval. Keep the other
+selection and retry. The preview saves nothing and does not score a run.
+
 ## Replay a column mapping
 
 You can reuse a reviewed TOML profile when a source uses different column names,
@@ -212,6 +231,24 @@ Use `verify_decision` with that approval, the active policy and the
 completed candidate receipt before scoring. If a limit changes, request
 a new review. Neither call scores a run or selects a model.
 
+## Check a study sample before assigning trials
+
+Run the synthetic checks from the checkout. One example needs another
+stop and two matching controls. The check lists both shortages without
+assigning a trial.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_balance.py
+```
+
+Use `check_balance` with a fixed roster, quotas by role and action, a reuse
+cap and tolerances for the mean and population standard deviation relative
+to controls. Choose whether a zero reference blocks or requires an exact zero.
+
+Supply original recording digests. Changing a label cannot create a new
+source. Repeats count against the cap. Sharing a source across groups or
+strata blocks the sample even when repeats are allowed.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -225,6 +262,23 @@ requests a small CPU job with one motion input and a measurement as output.
 No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
+
+## Find a motion error without a viewer
+
+From the checkout, print the synthetic handoff with a screen reader or
+search the text for `Above maximum`.
+
+```sh
+uv run --locked python src/kinelab/test_event_list.py
+```
+
+At sample 8, the receiver's grip force exceeds 5 N. The giver releases at
+the same instant, 2/15 second. Sample 9 falls between recorded observations.
+It has no source tick and reports neither action.
+
+The Python host must check the caller and study stage, then supply verified
+evidence for the exact project, recording revision and interval. A rater
+without diagnostic access gets no event text.
 
 ## Check a required event in Python
 
@@ -286,14 +340,17 @@ summaries are available over MCP. The sample report shows fixed examples.
 |---|---|---|---|---|
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
+| Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
+| Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
