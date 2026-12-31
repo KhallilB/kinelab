@@ -791,6 +791,27 @@ A shortage returns counts without an inventory and keeps the previous approval.
 On success, save the inventory with `model_dump_json()` and keep its
 `fingerprint` separately. Recheck permissions before using any recording.
 
+### Extract eligible windows from approved exports
+
+On macOS, try the synthetic two-person recording and a repeated take.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_mining.py
+```
+
+One turn qualifies. Two windows fail because a partner is hidden or the
+floor fit exceeds the limit. The repeated take counts once. The example
+still needs one turn and one walk.
+
+In Python, create a `kinelab.mining.MiningJob` with the current policy
+provider, source digest lookup, recording groups, frame counts and minimums.
+Call `job.run(reader)` with the approved export reader. The fixed extractor
+checks each interval against the recording length. Use `report.intervals`
+to trace exclusions to source digests and `report.families` to see shortages.
+
+The report has no inventory until all minimums are met. A policy change
+stops the queued job. Check access and submit a new request. No model runs.
+
 ## Check every participant in a recording
 
 Use `kinelab.quality.check_quality` in Python when you have visibility
@@ -903,6 +924,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 |---|---|---|---|---|
 | Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
+| Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
