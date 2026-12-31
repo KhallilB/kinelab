@@ -10,6 +10,9 @@ from .admission import Admission, AdmissionError, Inventory
 _REQUIRED = ("interval_id", "metric_id", "value")
 _PROFILE = (*_REQUIRED, "unit")
 _SAMPLE_SIZE = 5
+REAPPROVAL = (
+    "Ask the operator to approve the corrected CSV and update the catalog before retrying."
+)
 
 
 def preview_csv(gate: Admission, inventory: Inventory, reader: Callable[[str], bytes]) -> dict:
@@ -24,7 +27,7 @@ def preview_csv(gate: Admission, inventory: Inventory, reader: Callable[[str], b
 
 
 def _invalid(code: str, row: int, field: str, correction: str) -> dict:
-    step = f"{correction} Preview the CSV again."
+    step = f"{correction} {REAPPROVAL}"
     return {
         "status": "invalid",
         "code": code,

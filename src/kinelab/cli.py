@@ -1,8 +1,10 @@
 import argparse
 import json
 import shutil
+import sys
 import textwrap
 import tomllib
+from functools import cache
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from stat import S_ISLNK, S_ISREG
@@ -10,6 +12,8 @@ from unicodedata import east_asian_width
 
 from pydantic import TypeAdapter
 
+from .admission import Admission, AdmissionError, Policy
+from .csv_input import REAPPROVAL, preview_csv
 from .feedback import next_step
 from .pairing import Coverage, Digest, compare
 from .projects import resolve_project
@@ -186,6 +190,81 @@ def _verify_command(args: argparse.Namespace) -> int:
     return _VERIFY_EXIT_CODES[status]
 
 
+_CSV_LIMIT = 8 * 1024 * 1024
+_POLICY_LIMIT = 1024 * 1024
+_POLICY = TypeAdapter(Policy)
+
+
+class _InputTooLarge(Exception):
+    pass
+
+
+def _policy_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError
+    for name in ("purposes", "participants"):
+        if name in fields:
+            values = fields[name]
+            if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+                raise ValueError
+            if len(set(values)) != len(values):
+                raise ValueError
+    return fields
+
+
+def _csv_policy(path: Path) -> Policy:
+    if not S_ISREG(path.lstat().st_mode):
+        raise ValueError
+    with path.open("rb") as stream:
+        data = stream.read(_POLICY_LIMIT + 1)
+    if len(data) > _POLICY_LIMIT:
+        raise ValueError
+    # Check duplicates before the typed parser collapses keys and sets.
+    json.loads(data.decode("utf-8"), object_pairs_hook=_policy_fields)
+    policy = _POLICY.validate_json(data)
+    if any(source.parents for source in policy.sources):
+        raise ValueError
+    return policy
+
+
+def _csv_command(args: argparse.Namespace) -> int:
+    @cache
+    def snapshot() -> tuple[bytes, str]:
+        stream = getattr(sys.stdin, "buffer", None)
+        if stream is None:
+            raise OSError
+        data = stream.read(_CSV_LIMIT + 1)
+        if len(data) > _CSV_LIMIT:
+            raise _InputTooLarge
+        return data, sha256(data).hexdigest()
+
+    gate = Admission(lambda: _csv_policy(args.policy), lambda _: snapshot()[1])
+    try:
+        inventory = gate.approve((args.source,), "preview", args.split)
+        result = preview_csv(gate, inventory, lambda _: snapshot()[0])
+    except (AdmissionError, _InputTooLarge) as error:
+        code = "input_too_large" if isinstance(error, _InputTooLarge) else str(error)
+        step = {
+            "input_too_large": "Use an approved CSV of at most 8 MiB.",
+            "unavailable_policy": "Check the trusted JSON catalog, its 1 MiB limit and parentless sources.",
+            "unavailable_input": "Redirect a readable approved CSV into this command.",
+            "stale_input": f"The CSV differs from the approved file. {REAPPROVAL}",
+            "stale_policy": "Check the current approval before trying again.",
+        }.get(code, "Check the source, split and preview permission with the operator.")
+        result = {
+            "status": "invalid",
+            "code": code,
+            "next_step": step,
+            "message": f"CSV preview stopped. Nothing was saved. {step}",
+        }
+    if args.json:
+        print(json.dumps(result))
+    else:
+        line(result["message"])
+    return 0 if result["status"] == "preview" else 2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="kinelab",
@@ -221,9 +300,20 @@ def main() -> int:
     verify.add_argument(
         "--sha256", help="Separately saved receipt digest in lowercase hexadecimal"
     )
-    for command in (check, workspace, verify):
+    csv = commands.add_parser(
+        "preview-csv",
+        help="Preview an approved CSV from standard input",
+        description="Redirect an approved CSV into this command. Use only a trusted operator catalog.",
+        allow_abbrev=False,
+    )
+    csv.add_argument("--policy", required=True, type=Path, help="Trusted JSON source catalog")
+    csv.add_argument("--source", required=True, help="Approved source ID")
+    csv.add_argument("--split", required=True, help="Approved split")
+    for command in (check, workspace, verify, csv):
         command.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args()
+    if args.command == "preview-csv":
+        return _csv_command(args)
     if args.command == "workspace":
         return show_workspace(args.description, args.json)
     if args.command == "verify":
