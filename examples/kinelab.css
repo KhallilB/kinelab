@@ -109,3 +109,8 @@ td { font-variant-numeric: tabular-nums; font-weight: 600; }
 summary { cursor: pointer; padding-block: .75rem; color: var(--cobalt); font-weight: 600; }
 summary:hover { text-decoration: underline; }
 summary:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+@media (forced-colors: active) {
+  .kb-status svg { color: CanvasText; }
+  .kb-callout[data-tone="attention"] { border-inline-start-style: dashed; }
+}
