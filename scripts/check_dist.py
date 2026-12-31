@@ -31,6 +31,7 @@ MODULES = {
     "kinelab/context.py",
     "kinelab/onboarding.py",
     "kinelab/isolation.py",
+    "kinelab/job_status.py",
     "kinelab/pairing.py",
     "kinelab/parquet.py",
     "kinelab/pool.py",
