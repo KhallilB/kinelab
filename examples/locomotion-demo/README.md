@@ -9,9 +9,8 @@ identifies the test group, dataset and scoring tool. Use files you trust.
 | [baseline.toml](baseline.toml) | The intervals the original run recorded |
 | [candidate.toml](candidate.toml) | The intervals the new run recorded |
 
-Keep the plan fixed. Export each run's recorded intervals separately.
-Kinelab checks each run against the plan, so it can count an interval
-as missing in both runs.
+Keep the plan fixed. Export each run's intervals separately. If both
+runs omit the stop, Kinelab counts one missing interval in each run.
 
 ```sh
 uv run --locked kinelab preflight plan.toml baseline.toml candidate.toml --json
@@ -44,8 +43,9 @@ and `-`. Letter case matters. Interval order doesn't.
 
 In a script, check both the exit code and the JSON status. Stop if either is
 missing, unfamiliar or inconsistent. Results omit paths and interval names.
-For example, substitute [partial.toml](partial.toml) for the candidate and
-look for `candidate.missing` equal to 1.
+Try [partial.toml](partial.toml) as the candidate. The result shows
+`candidate.missing` is 1. Compare the interval names in the candidate
+and the plan to find the missing stop.
 
 ## View the report
 
