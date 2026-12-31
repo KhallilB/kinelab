@@ -177,6 +177,33 @@ Add `--json` for the decision, reason and next step. The summary omits
 file paths and source IDs. A match exits with 0. A blocked or stale
 comparison exits with 1. Missing, invalid or denied input exits with 2.
 
+### Identify the runs behind the counts
+
+Ask “Which two receipts did you check, and what did each run miss?”
+Use this temporary MCP server after `uv sync --locked --extra mcp`.
+
+```sh
+"$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/runs.toml"
+```
+
+Call `get_review` and pass its `turn_ref` to `inspect_check` with
+`check_id` set to `coverage`. The host opts in to sharing receipt digests
+with `include_runs = true` under `reviews.evidence.coverage`. Each entry
+in `runs` names the receipt by its SHA-256. It counts intervals against
+the frozen plan. Leave the option off to keep receipt digests local.
+
+You can repeat the check offline. Append `--json` for the same structured
+result. The baseline covers one planned interval. The candidate misses
+that interval and adds another. This example exits with code 1 because
+the comparison is blocked. Check both receipts before interpreting a score.
+
+```sh
+uv run --locked python -m kinelab.tracking --launch examples/verified-run/runs.toml
+```
+
+If a file changes, restore the approved evidence. If access changes, ask
+the host for a fresh review. Reconnect and repeat the check.
+
 ### Ask a local MCP client for the same counts
 
 The host chooses a trusted catalog and one comparison. From the repository
@@ -720,6 +747,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
+| Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
 | Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
