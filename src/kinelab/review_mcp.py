@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .job_status import JobReview, can_read_job, job_status
+from .review_brief import Resume
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -18,9 +19,14 @@ FILTERS = {
 
 
 async def serve(
-    launch: Path, *, measurements: MeasurementReview | None = None, job: JobReview | None = None
+    launch: Path,
+    *,
+    measurements: MeasurementReview | None = None,
+    job: JobReview | None = None,
+    resume: Resume | None = None,
 ) -> None:
-    await _serve(ReviewConnection(launch, measurements=measurements), job=job)
+    connection = ReviewConnection(launch, measurements=measurements, resume=resume)
+    await _serve(connection, job=job)
 
 
 async def _serve(connection: ReviewConnection, *, job: JobReview | None = None) -> None:
