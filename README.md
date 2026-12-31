@@ -206,6 +206,23 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+## Find a motion error without a viewer
+
+From the checkout, print the synthetic handoff with a screen reader or
+search the text for `Above maximum`.
+
+```sh
+uv run --locked python src/kinelab/test_event_list.py
+```
+
+At sample 8, the receiver's grip force exceeds 5 N. The giver releases at
+the same instant, 2/15 second. Sample 9 falls between recorded observations.
+It has no source tick and reports neither action.
+
+The Python host must check the caller and study stage, then supply verified
+evidence for the exact project, recording revision and interval. A rater
+without diagnostic access gets no event text.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -266,6 +283,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 |---|---|---|---|---|
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
