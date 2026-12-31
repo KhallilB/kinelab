@@ -178,3 +178,22 @@ def test_rechecks_evidence_and_current_grant_before_releasing_counts(
     result = summary.comparison_summary(catalog, "demo")
 
     assert (result.status, result.code, result.coverage) == (status, code, None)
+
+
+def test_pinned_summary_cannot_follow_catalog_or_permission_changes(tmp_path):
+    catalog = copytree(EXAMPLE, tmp_path / "sample") / "comparisons.toml"
+    read = summary.pin_comparison(catalog, "stop")
+    assert read().status == "matched"
+    approved = catalog.read_bytes()
+    catalog.write_bytes(approved + b"\n")
+    assert read().code == "catalog_changed"
+    catalog.write_bytes(approved)
+    registry = catalog.with_name("projects.toml")
+    original = registry.read_text()
+    registry.write_text(original.replace("demo-v1", "demo-v2"))
+    assert read().code == "project_changed"
+    registry.write_text(original.replace('["coverage"]', "[]"))
+    refused = summary.pin_comparison(catalog, "stop")
+    registry.write_text(original)
+    assert refused().code == "project_denied"
+    assert summary.pin_comparison(catalog, "stop")().status == "matched"
