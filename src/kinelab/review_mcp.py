@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
+from .decision_record import SharedDecision
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
 from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
@@ -24,18 +25,20 @@ async def serve(
     launch: Path,
     *,
     measurements: MeasurementReview | None = None,
+    decision: SharedDecision | None = None,
     job: JobReview | None = None,
     resume: Resume | None = None,
     incidents: IncidentReview | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
-    await _serve(connection, job=job, incidents=incidents, pending=pending)
+    await _serve(connection, decision=decision, job=job, incidents=incidents, pending=pending)
 
 
 async def _serve(
     connection: ReviewConnection,
     *,
+    decision: SharedDecision | None = None,
     job: JobReview | None = None,
     incidents: IncidentReview | None = None,
     pending: PendingReturn | None = None,
@@ -120,6 +123,14 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if decision and decision.read(connection)["status"] == "ready":
+                tools.append(
+                    tool(
+                        "get_decision",
+                        "Read the shared choice, evidence and open questions.",
+                        {},
+                    )
+                )
             if permitted(connection, incidents):
                 tools.append(incident)
             if (
@@ -155,6 +166,8 @@ async def _serve(
             <= incident.input_schema["properties"].keys()
         ):
             result = review_incident(connection, incidents, **args)
+        elif params.name == "get_decision" and decision and not args:
+            result = decision.read(connection)
         elif params.name == moment.name and pending and args.keys() == {"turn_ref"}:
             result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:

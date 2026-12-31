@@ -203,6 +203,41 @@ Try `--case missing` to see what to restore. With `--case denied`,
 step. The terminal checks the same permission. The example uses a fixed
 synthetic request and saves no transcript.
 
+### Ask why someone rejected a change
+
+Prepare a synthetic decision in a fresh local directory. Start in the checkout.
+Only the operator runs the save and share commands. The client should have
+access to tools alone.
+
+```sh
+uv sync --locked --extra mcp
+python="$PWD/.venv/bin/python"
+demo="$PWD/examples/share_decision.py"
+cd "$(mktemp -d)"
+"$python" "$demo"
+```
+
+The draft shows a shorter delay, an earlier arrival and a changed required
+event. A separate scorecard passed. The reported replay is unlinked and
+the study is pending. The example blocks keeping this change. To try a
+rejection, save it and share it for local reading.
+
+```sh
+ref=$("$python" "$demo" --save reject)
+"$python" "$demo" --share "$ref"
+"$python" "$demo" --read "$ref" --json
+```
+
+Run `"$python" "$demo" --serve "$ref"` in that directory as a temporary
+stdio server. Ask “Why was the change rejected and what is still open?”
+A new client can call `get_decision` with no arguments. The model cannot
+save or share the note. The host must grant access to all cited evidence.
+
+Close the client and run `"$python" "$demo" --revoke "$ref"` from the same
+directory to stop further reads. Revoking access leaves the saved decision
+and any copies in place. This example uses synthetic permissions and
+reopens the same fixtures each time. No experiment runs.
+
 ### Check a later frame in chat
 
 Ask “What did we measure here, and what do we know two frames later?”
@@ -1058,6 +1093,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
