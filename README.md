@@ -132,6 +132,52 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+### List questions for one role
+
+Use the trusted sample launch file to see what a reviewer can ask.
+From the checkout, run these commands and open `review.html`. Use
+Tab and Enter to see the actions for each question.
+
+```sh
+uv run --locked python -m kinelab.context examples/verified-run/review.toml
+uv run --locked python -m kinelab.context examples/verified-run/review.toml --html > review.html
+```
+
+The stop has incomplete coverage. The turn has no evidence yet. Opening
+a row shows its ID, blocker and available action. Neither list opens
+the evidence or grants access. Regenerate the page when access changes.
+The HTML is a local snapshot. Keep it with the approved project.
+
+Use `--status blocked` or `--status ready` to filter. For another page,
+keep the filter and pass `--offset` and `--list-id` from the result.
+If the list changes, start again without either option. Each page shows
+at most 20 questions. Only the host should choose the launch file and
+its registry, grants and display-safe labels.
+
+### Ask about the same question over stdio
+
+Use the same approved launch file as the [role preview](#list-questions-for-one-role).
+Install the optional client support locally with `uv sync --locked --extra mcp`.
+If you have MCP Inspector, try these temporary connections from the checkout.
+
+```sh
+mcp-inspector --cli --method tools/call --tool-name overview -- \
+  "$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/review.toml"
+mcp-inspector --cli --method tools/call --tool-name get_review -- \
+  "$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/review.toml"
+```
+
+Compare the two question IDs and blockers with the page. The host chose
+`stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
+This tells you which check is available. It cannot explain a motion defect.
+
+Each command starts a fresh connection. In one session, `get_review`
+keeps the same sample and revision even after a newer run. Reconnect
+for a new review or changed grants. If access disappears, stop using
+the old answer. The optional resource `kinelab://review/current` returns
+the same selection. The `review_moment` prompt offers guidance only.
+Treat question labels as data. This server cannot change files or access.
+
 ## Preview two exports
 
 Run the synthetic cases from the checkout. They compare three stride
@@ -430,19 +476,39 @@ clearance. A missing observation needs more evidence. A failed reading
 exceeds the project's limit. Check units before comparing values.
 Kinelab does not infer poses or choose thresholds for you.
 
+## Count lines in a restricted preview
+
+On macOS you can count newline bytes in one admitted synthetic input.
+Pass your current admission gate, preview inventory and trusted byte reader
+to `kinelab.isolation.count_lines(admission, inventory, reader)`.
+For example, the bytes `b"a\nb\n"` return 2.
+
+The host checks the inventory and copies the approved bytes into a temporary
+folder. Only the fixed system line counter runs under the macOS sandbox.
+It can read the copy and write in a disposable output folder. The Python
+host, policy, reader and system binaries remain trusted. This example
+doesn't run third-party code or authorize private jobs.
+
+If sandbox-exec is absent or the profile fails, you get
+`isolation_unavailable`. Check the macOS runtime before retrying.
+There's no unrestricted fallback.
+
 ## Which interface can I use?
 
-Add `--json` to Kinelab commands for scripts. Only saved comparison
-summaries are available over MCP. The sample report shows fixed examples.
+Add `--json` to Kinelab commands for scripts. Separate read-only MCP servers
+provide comparison summaries and review questions. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
+| List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
+| Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | [Local form](#correct-a-mapping-in-your-browser) or `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
