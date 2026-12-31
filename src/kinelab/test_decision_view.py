@@ -7,7 +7,7 @@ import pytest
 from kinelab.decision_view import decision_view
 from kinelab.summary import comparison_evidence
 
-example = run_path("src/kinelab/test_decision_fixture.py")
+example = run_path("examples/decision.py")
 sample, ROOT = example["sample"], example["ROOT"]
 
 
