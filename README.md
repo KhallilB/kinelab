@@ -60,6 +60,64 @@ If the check is unavailable, confirm access and reconnect using the
 approved launch file. For a changed input, restore the approved bytes or
 request a new review. Never reuse a reference across connections.
 
+### Follow a number back to both runs
+
+Ask “Both values fell. Did both improve?” Then ask “Where did that
+number come from?” Try the synthetic timing review in one session.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py timing
+uv run --locked --extra mcp python examples/ask_review.py missing
+```
+
+In the first session, both readings refer to the stop at source frame 8,
+revision `timing-v1`. The scored interval starts there at 0 seconds.
+Delay fell from 2 to 0 min. Lower is better for delay. Arrival fell
+from 3 to 2 min. Higher is better for arrival. The candidate lost 1 min
+on that measure. The readings cannot explain why.
+
+In the second session the candidate arrival is missing. Its revision is
+`timing-v1-missing`. Coverage is complete, but one measurement is absent.
+The recorded zero for delay stays visible. Restore the missing reading
+before interpreting either change. Compare the [local example](examples/decision.py)
+with `uv run --locked python examples/decision.py missing`.
+
+For a temporary chat connection, use this command after the local sync above.
+Append `missing` for the incomplete case. Each launch prepares a temporary
+copy of the synthetic comparison and removes it on normal exit.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_measurements.py"
+```
+
+Discover the permitted checks. Call `get_review` once, then use its
+`turn_ref` with `inspect_check` for `delay` and `arrival` separately.
+Read the signed change as candidate minus baseline. Keep `sample` and
+`unit` separate from `scored_offset_seconds`. Only these two measurements
+are shared. The host binds one interval and one offset. A blocked
+measurement returns an error with structured guidance and no direction.
+Close the session on an unavailable check or a stale input.
+
+### Check a suggested explanation
+
+Ask “Did this change come from the recording?” A timing difference alone
+cannot answer that question. Compare both exports with the original
+recording at the cited frame.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py follow-up
+```
+
+The client deliberately suggests a cause without evidence. It calls
+`prepare_reply` with the current `turn_ref`, the `arrival` check and the
+suggestion in `advice`. The server checks the files again. Compare `facts`
+with the earlier reading, show `limitation` and `next_step`, and label
+`untrusted_advice` as a suggestion. Treat it as plain text. It cannot
+approve a change or start a job.
+
+If the review changed, discard the answer. Reopen the approved comparison
+and ask again with a fresh reference. The example saves no conversation.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -118,6 +176,33 @@ differs from the catalog. Recover the approved receipt before trying again.
 Add `--json` for the decision, reason and next step. The summary omits
 file paths and source IDs. A match exits with 0. A blocked or stale
 comparison exits with 1. Missing, invalid or denied input exits with 2.
+
+### Identify the runs behind the counts
+
+Ask “Which two receipts did you check, and what did each run miss?”
+Use this temporary MCP server after `uv sync --locked --extra mcp`.
+
+```sh
+"$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/runs.toml"
+```
+
+Call `get_review` and pass its `turn_ref` to `inspect_check` with
+`check_id` set to `coverage`. The host opts in to sharing receipt digests
+with `include_runs = true` under `reviews.evidence.coverage`. Each entry
+in `runs` names the receipt by its SHA-256. It counts intervals against
+the frozen plan. Leave the option off to keep receipt digests local.
+
+You can repeat the check offline. Append `--json` for the same structured
+result. The baseline covers one planned interval. The candidate misses
+that interval and adds another. This example exits with code 1 because
+the comparison is blocked. Check both receipts before interpreting a score.
+
+```sh
+uv run --locked python -m kinelab.tracking --launch examples/verified-run/runs.toml
+```
+
+If a file changes, restore the approved evidence. If access changes, ask
+the host for a fresh review. Reconnect and repeat the check.
 
 ### Ask a local MCP client for the same counts
 
@@ -685,6 +770,9 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
+| Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
