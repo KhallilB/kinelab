@@ -771,6 +771,30 @@ If sandbox-exec is absent or the profile fails, you get
 `isolation_unavailable`. Check the macOS runtime before retrying.
 There's no unrestricted fallback.
 
+## Read approved training windows
+
+A count of two lines cannot tell you which frames they describe. The
+[synthetic export](src/kinelab/test_capability.py) has a walk and a turn.
+The turn starts at frame 10 and ends at frame 20. On macOS, try the
+restricted export and reopen its receipt.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_capability.py
+```
+
+Each line has an interval ID, one tab and a JSON window, then a newline.
+The host must approve one source for training on the training split.
+Pass that admission, inventory and trusted reader to
+`kinelab.capability.export_windows` with `provider="cut", version="v1"`.
+This version identifies the adapter. Preview its fixed command with
+`preview_provider("cut", "v1")`. A preview never launches the tool.
+
+The macOS profile restricts the system command to a temporary copy.
+The reader checks each returned row against the original source and
+approved participants. Keep the original file and verify its receipt.
+Apply the quality and eligibility checks before training. An unsupported
+host stops with `isolation_unavailable`.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -824,6 +848,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
