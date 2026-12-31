@@ -98,6 +98,29 @@ are shared. The host binds one interval and one offset. A blocked
 measurement returns an error with structured guidance and no direction.
 Close the session on an unavailable check or a stale input.
 
+### Count independent recordings in chat
+
+Ask “How many recordings support that change?” Use the grouped timing
+example for the whole conversation. Start one temporary stdio session.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_support.py" --serve
+```
+
+1. Call `get_review` and keep its `turn_ref` for this session.
+2. Call `inspect_check` for `coverage`, then for `arrival`. Arrival fell
+   from 3 to 2 minutes at the selected stop. Higher is better here.
+3. Call `inspect_support` with the same turn and `check_id` set to
+   `arrival`. Three paired windows represent two independent recordings.
+   Two windows came from the same recording.
+4. Ask for a next check with `prepare_reply`. Verify the project’s
+   recording assignments against the original trials before drawing a
+   conclusion. A count alone cannot establish significance or cause.
+
+For the terminal result, run `uv run --locked python examples/review_support.py`.
+If access or either run changes, the count is unknown. Reopen with a
+current approval for both runs. Never record an unknown count as zero.
+
 ### Check a suggested explanation
 
 Ask “Did this change come from the recording?” A timing difference alone
@@ -940,6 +963,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |

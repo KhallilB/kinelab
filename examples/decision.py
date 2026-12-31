@@ -54,7 +54,7 @@ def _sample(root, missing, project, label):
         parse_receipt((root / name).read_bytes()) for name in ("receipt.json", "candidate.json")
     )
     coverage, _ = resolve_receipt(original, root, approved_project="movement")
-    window = next(iter(coverage.windows))
+    windows = sorted(coverage.windows)
     names = ("delay", "arrival", "departure")
     context = {"project": project, "plan_sha256": original.plan.sha256, "coverage": coverage}
     plan = ObservationPlan(
@@ -80,6 +80,7 @@ def _sample(root, missing, project, label):
                 window_id=window,
                 value=value,
             )
+            for window in windows
             for name, value in zip(names, values, strict=True)
             if value is not None
         )
@@ -115,6 +116,7 @@ def _sample(root, missing, project, label):
         candidate=after,
         samples=tuple(
             PlannedSample(interval_id=window, metric_id=name, unit="s", seconds=Fraction(0))
+            for window in windows
             for name in names
         ),
     )
