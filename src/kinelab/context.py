@@ -12,12 +12,18 @@ from pydantic import BaseModel, Field, model_validator
 
 from .pairing import Identifier
 from .projects import Selection, resolve_project
-from .summary import _bounded_snapshot, _read
+from .summary import _bounded_snapshot, _read, pin_comparison
 from .workspace import Key, Review, Workspace
 from .workspace_context import ReviewGrants, workspace_context
 
 _Revision = Annotated[Identifier, Field(max_length=64)]
+_Filename = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,127}$")]
 _MAX_BYTES = 1024 * 1024
+
+
+class _CoverageBinding(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
+    catalog: _Filename
+    alias: Key
 
 
 class _Evidence(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
@@ -27,6 +33,7 @@ class _Evidence(BaseModel, strict=True, extra="forbid", hide_input_in_errors=Tru
     completeness: Literal["complete", "incomplete"]
     measurements: list[Key] = Field(max_length=16)
     checks: list[Key] = Field(max_length=16)
+    coverage: _CoverageBinding | None = None
 
     @model_validator(mode="after")
     def check_export(self) -> Self:
@@ -49,8 +56,8 @@ class _Question(Review):
 
 
 class _Launch(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
-    version: Literal["review-launch-v1"] = Field(alias="schema")
-    registry: str = Field(pattern=r"^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,127}$")
+    version: Literal["review-launch-v1", "review-launch-v2"] = Field(alias="schema")
+    registry: _Filename
     project: Key
     policy_version: _Revision
     selection: Key
@@ -71,6 +78,10 @@ def _load(path: Path) -> _Scope | None:
     try:
         data, launch_snapshot = _read(path.parent, path.name, _MAX_BYTES)
         launch = _Launch.model_validate(tomllib.loads(data.decode()))
+        if launch.version == "review-launch-v1" and any(
+            e.coverage for q in launch.reviews for e in q.evidence
+        ):
+            return None
         registry = path.parent / launch.registry
         registry_snapshot = _bounded_snapshot(path.parent, launch.registry, _MAX_BYTES)
         selection = resolve_project(
@@ -117,8 +128,25 @@ class ReviewConnection:
             key: next((e for e in q.evidence if e.revision == q.latest), None)
             for key, q in (self._initial.reviews.items() if self._initial else ())
         }
+        self._coverage = self._pin_coverage()
         self._turn = token_urlsafe(24)
         self._revoked: set[str] = set()
+
+    def _pin_coverage(self):
+        scope = self._initial
+        if scope is None:
+            return None
+        evidence = self._pinned.get(scope.selection)
+        if not evidence or not evidence.coverage or "coverage" not in evidence.checks:
+            return None
+        try:
+            return pin_comparison(
+                self._path.parent / evidence.coverage.catalog,
+                evidence.coverage.alias,
+                review=(scope.registry, scope.binding),
+            )
+        except PermissionError:
+            return None
 
     def _questions(self) -> dict[str, tuple[_Question, _Evidence | None]] | None:
         initial = self._initial
@@ -171,6 +199,36 @@ class ReviewConnection:
             "completeness": evidence.completeness,
             "measurements": list(evidence.measurements),
             "checks": list(evidence.checks),
+        }
+
+    def can_inspect(self) -> bool:
+        return self._coverage is not None and self.get_review()["status"] == "ready"
+
+    def inspect_check(self, *, turn_ref: str, check_id: str) -> dict:
+        unavailable = {
+            "status": "unavailable",
+            "code": "check_unavailable",
+            "next_step": "Check your access and reopen the approved review.",
+        }
+        if turn_ref != self._turn or check_id != "coverage" or not self.can_inspect():
+            return unavailable
+        summary = self._coverage()
+        review = self.get_review()
+        if review["status"] != "ready":
+            return unavailable
+        result = summary.model_dump(mode="json", exclude_none=True)
+        if summary.coverage is None:
+            return result
+        return {
+            "schema": "review-check-v1",
+            "status": "ready",
+            "turn_ref": self._turn,
+            "check_id": "coverage",
+            "sample": review["sample"],
+            "unit": review["unit"],
+            "evidence_revision": review["evidence_revision"],
+            "limitation": "Coverage alone cannot establish motion quality.",
+            "summary": result,
         }
 
     def overview(self, *, status: str | None = None, offset: int = 0, limit: int = 10) -> dict:

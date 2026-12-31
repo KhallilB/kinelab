@@ -10,6 +10,8 @@ the stop. They still inspect the movement in their own animation viewer.
 
 ## What you can do today
 
+- [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
+  question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
   such as heel contact or the point where an animation loops.
 - [Check test coverage](examples/locomotion-demo/). Compare each run with
@@ -21,6 +23,42 @@ the stop. They still inspect the movement in their own animation viewer.
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
   `kinelab preflight` to get the same results in a format tools can read.
+
+## Ask about a stop in chat
+
+Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
+The example uses the official MCP client. It needs no model or saved client settings.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py
+```
+
+At frame 8, the baseline covers the one planned interval. The candidate
+missed one and added another. Restore the planned stop before comparing
+motion. A coverage check alone cannot tell you why the foot slid.
+
+To try this with a chat client that supports temporary stdio servers,
+run `uv sync --locked --extra mcp` and use this command from the checkout.
+
+```sh
+"$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/inspect.toml"
+```
+
+Ask “Was the stop included?” Then ask “What did each run miss, and what
+should I check next?” The client should call `get_review`, then
+`inspect_check` with that session’s `turn_ref` and `check_id` set to
+`coverage`. Read the comparison status in `summary`. A completed check
+can report a blocked comparison. Stop the server to end the session.
+
+Only the host chooses the launch file. Use trusted files on stable local
+storage. The new `review-launch-v2` example binds the selected revision to
+a catalog and alias under `reviews.evidence.coverage`. The original
+`review-launch-v1` still supports discovery. A listed check describes
+the review. Confirm the tool is available before calling it.
+
+If the check is unavailable, confirm access and reconnect using the
+approved launch file. For a changed input, restore the approved bytes or
+request a new review. Never reuse a reference across connections.
 
 ## Try it
 
@@ -561,6 +599,34 @@ If sandbox-exec is absent or the profile fails, you get
 `isolation_unavailable`. Check the macOS runtime before retrying.
 There's no unrestricted fallback.
 
+## Inspect the first measurement change
+
+Run these commands from a checkout with optional styles
+(`npm install --no-save --package-lock=false --ignore-scripts @kb.ui/css@0.17.0`)
+or read the same result in your terminal.
+
+```sh
+uv run --locked python examples/decision.py complete --html > decision.html
+uv run --locked python examples/decision.py missing
+uv run --locked python examples/decision.py unverified --json
+```
+
+Open `decision.html` locally. Delay fell from two minutes to zero.
+Arrival also fell, but this example prefers a later arrival. Open
+**Check interval stop** with Tab and Enter to see the preferred directions.
+The difference always subtracts baseline from candidate.
+
+Repeat the first command with `missing` to see the gap. The arrival time
+is missing, the delay is zero and departure is unchanged. Without both
+verified receipts, no change table appears. The synthetic files are
+temporary. Delete the HTML file when you're done.
+
+For a local host, pass the approved `comparison_evidence` and
+`preview_comparison` results into `decision_view` with one planned
+sample per measure and interval. Each mapped value must equal the exact
+decimal representation of its observation. A rounded approximation stops
+the comparison. The example illustrates display and verification only.
+
 ## Check for a loss across recordings
 
 Run `uv run --locked --extra analysis python examples/paired_loss.py`.
@@ -592,8 +658,10 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
+| Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
 | Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
@@ -606,6 +674,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |

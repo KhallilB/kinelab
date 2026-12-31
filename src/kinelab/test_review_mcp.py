@@ -1,10 +1,13 @@
 import json
+import shutil
 import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 
 from kinelab.context import ReviewConnection
+from kinelab.summary import comparison_summary
 
 mcp = pytest.importorskip("mcp")
 pytestmark = pytest.mark.anyio
@@ -118,3 +121,135 @@ async def test_invalid_requests_cannot_select_a_path_or_echo_arguments(launch):
             with pytest.raises(mcp.MCPError) as caught:
                 await request
             assert "hidden" not in str(caught.value)
+
+
+@pytest.fixture
+def approved(tmp_path):
+    source = Path(__file__).parents[2] / "examples" / "verified-run"
+    return shutil.copytree(source, tmp_path / "example") / "inspect.toml"
+
+
+@pytest.mark.parametrize("alias", ["partial", "stop"])
+async def test_inspect_returns_verified_counts_for_the_selected_revision(approved, alias):
+    if alias == "stop":
+        approved.write_text(
+            approved.read_text()
+            .replace('"partial"', '"stop"')
+            .replace('"incomplete"', '"complete"')
+        )
+    async with connect(approved) as client:
+        review = (await client.call_tool("get_review")).structured_content
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+        assert "inspect_check" in tools
+        tool = tools["inspect_check"]
+        assert tool.annotations.read_only_hint
+        assert set(tool.input_schema["required"]) == {"turn_ref", "check_id"}
+        args = {"turn_ref": review["turn_ref"], "check_id": "coverage"}
+        answer = await client.call_tool("inspect_check", args)
+        assert not answer.is_error
+        result = answer.structured_content
+        assert result == json.loads(answer.content[0].text)
+        summary = comparison_summary(approved.with_name("comparisons.toml"), alias)
+        assert result == {
+            "schema": "review-check-v1",
+            "status": "ready",
+            **args,
+            "sample": 8,
+            "unit": "frame",
+            "evidence_revision": alias,
+            "limitation": "Coverage alone cannot establish motion quality.",
+            "summary": summary.model_dump(mode="json", exclude_none=True),
+        }
+
+
+def assert_check_unavailable(error):
+    assert error.is_error
+    assert error.structured_content == json.loads(error.content[0].text)
+    assert error.structured_content == {
+        "status": "unavailable",
+        "code": "check_unavailable",
+        "next_step": "Check your access and reopen the approved review.",
+    }
+
+
+async def test_missing_catalog_keeps_review_readable_and_offers_safe_recovery(approved):
+    approved.write_text(approved.read_text().replace("comparisons.toml", "hidden.toml"))
+    async with connect(approved) as client:
+        review = (await client.call_tool("get_review")).structured_content
+        assert review["checks"] == ["coverage"]
+        args = {"turn_ref": review["turn_ref"], "check_id": "coverage"}
+        assert_check_unavailable(await client.call_tool("inspect_check", args))
+
+
+async def test_check_rejects_foreign_turns_overrides_and_revoked_access(approved):
+    async with connect(approved) as client, connect(approved) as other:
+        review = (await client.call_tool("get_review")).structured_content
+        args = {"turn_ref": review["turn_ref"], "check_id": "coverage"}
+        for session, request in [
+            (other, args),
+            (client, {**args, "catalog": "hidden"}),
+            (client, {**args, "check_id": "hidden"}),
+            (client, {"turn_ref": "hidden"}),
+        ]:
+            error = await session.call_tool("inspect_check", request)
+            assert error.is_error
+            assert "hidden" not in error.model_dump_json()
+            assert "summary" not in error.structured_content
+        original = approved.read_text()
+        for change in (
+            original.replace('["stop", "turn"]', "[]"),
+            original,
+        ):
+            approved.write_text(change)
+            error = await client.call_tool("inspect_check", args)
+            assert_check_unavailable(error)
+
+
+@pytest.mark.parametrize("foreign", ["project", "registry"])
+async def test_catalog_must_use_the_same_project_and_registry(approved, foreign):
+    registry = approved.with_name("projects.toml")
+    if foreign == "project":
+        catalog = approved.with_name("comparisons.toml")
+        catalog.write_text(catalog.read_text().replace("projects.toml", "shared.toml"))
+        approved.with_name("shared.toml").write_text(
+            registry.read_text()
+            + '\n[projects.other]\nroot="."\npolicy_version="demo-v1"\ncapabilities=["coverage"]\n'
+        )
+        approved.write_text(
+            approved.read_text()
+            .replace('"movement"', '"other"')
+            .replace("projects.toml", "shared.toml")
+        )
+    else:
+        shutil.copyfile(registry, approved.with_name("other.toml"))
+        approved.write_text(approved.read_text().replace("projects.toml", "other.toml"))
+    assert comparison_summary(approved.with_name("comparisons.toml"), "partial").coverage
+    async with connect(approved) as client:
+        review = (await client.call_tool("get_review")).structured_content
+        assert "inspect_check" not in {t.name for t in (await client.list_tools()).tools}
+        args = {"turn_ref": review["turn_ref"], "check_id": "coverage"}
+        error = await client.call_tool("inspect_check", args)
+        assert_check_unavailable(error)
+
+
+async def test_changed_evidence_or_catalog_cannot_supply_counts(approved):
+    async with connect(approved) as client:
+        review = (await client.call_tool("get_review")).structured_content
+        args = {"turn_ref": review["turn_ref"], "check_id": "coverage"}
+        for filename, code in [
+            ("comparisons.toml", "catalog_changed"),
+            ("alternate.csv", "artifact_changed"),
+        ]:
+            file = approved.with_name(filename)
+            original = file.read_bytes()
+            file.write_bytes(original + b" ")
+            error = await client.call_tool("inspect_check", args)
+            assert error.is_error
+            assert error.structured_content == json.loads(error.content[0].text)
+            assert error.structured_content["code"] == code
+            assert "coverage" not in error.structured_content
+            assert filename not in error.model_dump_json()
+            file.write_bytes(original)
+        approved.write_text(approved.read_text().replace('alias = "partial"', 'alias = "stop"'))
+        denied = await client.call_tool("inspect_check", args)
+        assert_check_unavailable(denied)
