@@ -15,7 +15,7 @@ async def ask(sample):
         args = ["-m", "kinelab.review_mcp", "--launch", str(launch)]
         checks = ["coverage"]
     else:
-        case = "complete" if sample == "timing" else "missing"
+        case = "missing" if sample == "missing" else "complete"
         args = [str(folder / "review_measurements.py"), case]
         checks = ["delay", "arrival"]
     server = mcp.StdioServerParameters(command=sys.executable, args=args)
@@ -44,7 +44,29 @@ async def ask(sample):
             if any(data.get(key) != review[key] for key in fields):
                 return None
             results.append(data)
-        return review, results
+        follow_up = None
+        if sample == "follow-up":
+            if "prepare_reply" not in tools:
+                return None
+            claim = "The recording caused the change."
+            reply = await client.call_tool(
+                "prepare_reply",
+                {"turn_ref": review["turn_ref"], "check_id": "arrival", "advice": claim},
+            )
+            follow_up = reply.structured_content
+            if (
+                reply.is_error
+                or not follow_up
+                or follow_up.get("schema") != "review-reply-v1"
+                or follow_up.get("status") != "ready"
+                or follow_up.get("turn_ref") != review["turn_ref"]
+                or follow_up.get("check_id") != "arrival"
+                or follow_up.get("facts") != results[-1]
+                or follow_up.get("untrusted_advice") != claim
+                or follow_up.get("cause") != "unknown"
+            ):
+                return None
+        return review, results, follow_up
 
 
 def show_coverage(check):
@@ -85,16 +107,25 @@ def show_timings(checks):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "sample", choices=["coverage", "timing", "missing"], default="coverage", nargs="?"
+        "sample",
+        choices=["coverage", "timing", "missing", "follow-up"],
+        default="coverage",
+        nargs="?",
     )
     sample = parser.parse_args().sample
     answer = asyncio.run(ask(sample))
     if answer is None:
         raise SystemExit("Check access and restore the approved sample before retrying.")
-    review, checks = answer
+    review, checks, follow_up = answer
     print(review["question"])
     print(f"{review['unit']} {review['sample']} · revision {review['evidence_revision']}")
     if sample == "coverage":
         show_coverage(checks[0])
     else:
         show_timings(checks)
+
+    if follow_up:
+        print("Did the recording cause the change?")
+        print("Cause unknown.", follow_up["limitation"])
+        print(follow_up["next_step"])
+        print("Unverified suggestion ·", follow_up["untrusted_advice"])

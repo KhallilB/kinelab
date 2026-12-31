@@ -22,6 +22,7 @@ from .workspace_context import ReviewGrants, workspace_context
 
 _Revision = Annotated[Identifier, Field(max_length=64)]
 _Filename = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,127}$")]
+MAX_ADVICE = 500
 _MAX_BYTES = 1024 * 1024
 
 
@@ -311,6 +312,35 @@ class ReviewConnection:
             "code": view.code,
             "next_step": view.next_step,
             "limitation": view.limitations,
+        }
+
+    def prepare_reply(self, *, turn_ref: str, check_id: str, advice: str) -> dict:
+        if (
+            not isinstance(advice, str)
+            or len(advice) > MAX_ADVICE
+            or not advice.strip()
+            or not advice.isprintable()
+        ):
+            return {"status": "invalid_request"}
+        facts = self.inspect_check(turn_ref=turn_ref, check_id=check_id)
+        if facts.get("schema") not in {"review-check-v1", "review-measurement-v1"}:
+            return facts
+        check = facts.get("summary", facts)
+        if check["status"] == "blocked":
+            next_step = check["next_step"]
+        else:
+            source = f"{facts['unit']} {facts['sample']}"
+            next_step = f"Compare the original recording at {source} with both exports."
+        return {
+            "schema": "review-reply-v1",
+            "status": facts["status"],
+            "turn_ref": facts["turn_ref"],
+            "check_id": facts["check_id"],
+            "facts": facts,
+            "untrusted_advice": advice,
+            "cause": "unknown",
+            "limitation": "This check cannot establish what caused the change.",
+            "next_step": next_step,
         }
 
     def overview(self, *, status: str | None = None, offset: int = 0, limit: int = 10) -> dict:
