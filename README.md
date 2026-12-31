@@ -98,6 +98,26 @@ are shared. The host binds one interval and one offset. A blocked
 measurement returns an error with structured guidance and no direction.
 Close the session on an unavailable check or a stale input.
 
+### Check a suggested explanation
+
+Ask “Did this change come from the recording?” A timing difference alone
+cannot answer that question. Compare both exports with the original
+recording at the cited frame.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py follow-up
+```
+
+The client deliberately suggests a cause without evidence. It calls
+`prepare_reply` with the current `turn_ref`, the `arrival` check and the
+suggestion in `advice`. The server checks the files again. Compare `facts`
+with the earlier reading, show `limitation` and `next_step`, and label
+`untrusted_advice` as a suggestion. Treat it as plain text. It cannot
+approve a change or start a job.
+
+If the review changed, discard the answer. Reopen the approved comparison
+and ask again with a fresh reference. The example saves no conversation.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -700,6 +720,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
+| Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
