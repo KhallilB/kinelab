@@ -1,0 +1,20 @@
+{
+  "revision": "demo-v1",
+  "participants": [
+    "actor"
+  ],
+  "sources": [
+    {
+      "id": "measurements",
+      "sha256": "af4a5f7bcef0a77075235f9929e85e85a843f7b910a5552ffd3b9c5c2d4efe5b",
+      "purposes": [
+        "preview"
+      ],
+      "participants": [
+        "actor"
+      ],
+      "split": "demo",
+      "parents": []
+    }
+  ]
+}

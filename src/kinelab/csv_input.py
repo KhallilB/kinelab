@@ -109,6 +109,10 @@ def _preview(records: Iterator[list[str]]) -> dict:
 
 def _summary(rows: int, columns: dict[str, int], unmapped: int, distinct: int) -> dict:
     sampled = min(rows, _SAMPLE_SIZE)
+
+    def counted(n: int, noun: str) -> str:
+        return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
     mappings = ", ".join(f"{name} in column {number}" for name, number in columns.items())
     step = "Confirm the column mapping, interval IDs, units and timing before import."
     return {
@@ -121,8 +125,9 @@ def _summary(rows: int, columns: dict[str, int], unmapped: int, distinct: int) -
         "sample_distinct_intervals": distinct,
         "next_step": step,
         "message": (
-            f"CSV preview. Checked {rows} data rows. Nothing was saved. "
+            f"CSV preview. Checked {counted(rows, 'data row')}. Nothing was saved. "
             f"Suggested fields include {mappings}. Unmapped columns total {unmapped}. "
-            f"The sample covers {sampled} rows with {distinct} distinct interval IDs. {step}"
+            f"The sample covers {counted(sampled, 'row')} with "
+            f"{counted(distinct, 'distinct interval ID')}. {step}"
         ),
     }
