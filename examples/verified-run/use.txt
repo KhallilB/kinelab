@@ -1,1 +1,0 @@
-Synthetic data for the local verification example.

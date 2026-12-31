@@ -67,7 +67,7 @@ Use the expected digest below to detect changes to the receipt itself.
 ```sh
 uv run --locked kinelab verify receipt.json \
   --registry examples/verified-run/projects.toml --project movement \
-  --sha256 0f82a393144c569bc50fefb0edd659b02ababceb6b15b35fc8384b8020e1a62c --json
+  --sha256 4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864 --json
 ```
 
 Expect `verified` and exit 0. Leave out `--sha256` to check the files against

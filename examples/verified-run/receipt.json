@@ -22,9 +22,9 @@
   },
   "policy": {
     "id": "use",
-    "path": "use.txt",
-    "size": 51,
-    "sha256": "cf474fc8af580cf6f90d84fa7d22e205649464c53640c200c349fa7b0248771a"
+    "path": "projects.toml",
+    "size": 110,
+    "sha256": "0b0a059623807e8592a29a0c39752291a4318f6784d46ff07aa0ba4a7c9f006a"
   },
   "environment_lock": {
     "id": "environment",
