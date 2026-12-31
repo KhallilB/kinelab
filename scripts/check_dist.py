@@ -22,6 +22,7 @@ MODULES = {
     "kinelab/observations.py",
     "kinelab/observed_motion.py",
     "kinelab/pairing.py",
+    "kinelab/pool.py",
     "kinelab/preview.py",
     "kinelab/projects.py",
     "kinelab/publication.py",

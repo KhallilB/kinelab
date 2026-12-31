@@ -223,6 +223,24 @@ A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
 
+## Count training examples before mining
+
+Use `TrainingPool.freeze` in Python to count distinct usable windows per
+action family. The synthetic example asks for two turns and three walks.
+One turn passes, one repeats and one fails quality. No walks were supplied.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_pool.py
+```
+
+The host supplies a stable policy, a digest reader and a recording group for
+every source. Put aliases on the same frame axis before counting them.
+The check rejects split conflicts and unauthorized ancestry before reading.
+
+A shortage returns counts without an inventory and keeps the previous approval.
+On success, save the inventory with `model_dump_json()` and keep its
+`fingerprint` separately. Recheck permissions before using any recording.
+
 ## Check every participant in a recording
 
 Use `kinelab.quality.check_quality` in Python when you have visibility
@@ -246,6 +264,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
