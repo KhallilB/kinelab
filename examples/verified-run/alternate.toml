@@ -1,0 +1,5 @@
+schema = "coverage-v1"
+split = "demo"
+dataset_sha256 = "c0a2712be51736bdc586ef3df52edaad2fb41991ac0d650c2175400e8f17c2a6"
+evaluator_sha256 = "93ec017889dcdf8e0133b52b89289a4a2aaad5725a86375d7f14e28bd35dbafd"
+windows = ["turn"]
