@@ -211,6 +211,24 @@ optional. Row 1 is the header. A quoted record spanning lines counts as
 one row. Correct the named field and get the revised file approved before
 retrying. A preview exits 0. A refusal exits 2.
 
+## Check a study sample before assigning trials
+
+Run the synthetic checks from the checkout. One example needs another
+stop and two matching controls. The check lists both shortages without
+assigning a trial.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_balance.py
+```
+
+Use `check_balance` with a fixed roster, quotas by role and action, a reuse
+cap and tolerances for the mean and population standard deviation relative
+to controls. Choose whether a zero reference blocks or requires an exact zero.
+
+Supply original recording digests. Changing a label cannot create a new
+source. Repeats count against the cap. Sharing a source across groups or
+strata blocks the sample even when repeats are allowed.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -224,6 +242,23 @@ requests a small CPU job with one motion input and a measurement as output.
 No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
+
+## Find a motion error without a viewer
+
+From the checkout, print the synthetic handoff with a screen reader or
+search the text for `Above maximum`.
+
+```sh
+uv run --locked python src/kinelab/test_event_list.py
+```
+
+At sample 8, the receiver's grip force exceeds 5 N. The giver releases at
+the same instant, 2/15 second. Sample 9 falls between recorded observations.
+It has no source tick and reports neither action.
+
+The Python host must check the caller and study stage, then supply verified
+evidence for the exact project, recording revision and interval. A rater
+without diagnostic access gets no event text.
 
 ## Check a required event in Python
 
@@ -241,6 +276,24 @@ the same. The check compares every sample with the project’s maximum.
 A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
+
+## Count training examples before mining
+
+Use `TrainingPool.freeze` in Python to count distinct usable windows per
+action family. The synthetic example asks for two turns and three walks.
+One turn passes, one repeats and one fails quality. No walks were supplied.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_pool.py
+```
+
+The host supplies a stable policy, a digest reader and a recording group for
+every source. Put aliases on the same frame axis before counting them.
+The check rejects split conflicts and unauthorized ancestry before reading.
+
+A shortage returns counts without an inventory and keeps the previous approval.
+On success, save the inventory with `model_dump_json()` and keep its
+`fingerprint` separately. Recheck permissions before using any recording.
 
 ## Check every participant in a recording
 
@@ -265,7 +318,9 @@ summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
@@ -274,6 +329,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
