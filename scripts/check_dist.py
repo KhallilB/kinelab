@@ -46,6 +46,7 @@ MODULES = {
     "kinelab/review_brief.py",
     "kinelab/review_mcp.py",
     "kinelab/recovery.py",
+    "kinelab/review_return.py",
     "kinelab/review_page.py",
     "kinelab/summary.py",
     "kinelab/tracking.py",

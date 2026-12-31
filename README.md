@@ -151,6 +151,34 @@ Try `--case missing` to see what to restore. With `--case denied`,
 step. The terminal checks the same permission. The example uses a fixed
 synthetic request and saves no transcript.
 
+### Check a later frame in chat
+
+Ask “What did we measure here, and what do we know two frames later?”
+The reviewer is now at frame 12. The original question concerned frame 8.
+Compare the proposed frame with an explicit choice in the sample host.
+
+```sh
+uv run --locked python examples/return_moment.py
+uv run --locked python examples/return_moment.py --accept
+```
+
+The first command leaves the selection at 12. The second opens frame 10.
+Both cite the runner in draft `draft-a` with the path and pose layers.
+At frame 8 the baseline is 180 seconds, or 3 minutes. That is 1.5 seconds
+above this sample’s diagnostic limit. Frame 10 is one third of a second
+into the recording. Its measurement is unknown.
+
+After syncing the MCP extra, use this temporary stdio command.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/return_moment.py" --serve
+```
+
+Call `get_review`, then `cite_moment` with this session’s `turn_ref`.
+Only the host can accept the offer. A host can retain the pending request
+in memory across clients. Restarting this example creates a new request.
+If the recording changes, keep the current frame and reopen the request.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -836,6 +864,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Check a later frame | [Frame example](#check-a-later-frame-in-chat) | MCP `cite_moment` | Keep the approved request in the host | `moment_unavailable` — verify both frames |
 | Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
 | Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
