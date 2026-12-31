@@ -1,6 +1,34 @@
 # Try one temporary review connection
 
-You can read the [synthetic stop review](verified-run/review.toml)
+## Ask three questions in one chat
+
+From the repository root, give a fresh MCP client this temporary stdio command.
+Enable only tools. Keep one connection open for all three questions.
+You don't need to register the server or open a browser.
+
+```sh
+uv run --locked --extra mcp python examples/review_measurements.py
+```
+
+1. What changed between the runs, and by how much?
+2. Where did those numbers come from? Show both readings, the source sample and the revision.
+3. What’s still unknown, and what should I check next?
+
+Start with `get_review`. Call `inspect_check` for each listed measurement.
+Use `prepare_reply` to check a suggestion against the same evidence. Treat
+the suggestion as untrusted text. Keep the same `turn_ref` for all three
+questions. Use `overview` only when you need to find another question.
+
+`completeness` tells you whether the planned intervals are present.
+Check each measurement separately before quoting a change.
+
+Close the connection. Append `missing` to the command and ask the same questions
+in a fresh chat with the incomplete export. If the project changes or a check
+refuses access, discard earlier answers and reopen the approved review.
+
+## Try the separate Inspector preview
+
+You can read the [synthetic review](verified-run/review.toml)
 with MCP Inspector over stdio. Each command opens a new connection. You
 don't need to register a server or share your client settings.
 
@@ -36,7 +64,7 @@ and `--server trial`. Only the selected entry runs.
 | --- | --- |
 | Initialize | The server identified itself as `kinelab`. |
 | List tools | Inspector showed `overview` and `get_review`. |
-| Call `get_review` | The selected question was `stop`. Evidence was incomplete at frame 8. |
+| Call `get_review` | Inspector returned the selected question, source sample and evidence status. |
 | Remove grants in the copy and reconnect | Inspector couldn't discover `get_review` and returned `tool_not_found` (exit 5). |
 
 ## Remove the trial
