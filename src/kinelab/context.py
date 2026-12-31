@@ -12,9 +12,10 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from .decision_view import decision_view
+from .decision_view import DecisionRow, decision_view
 from .pairing import Identifier
 from .projects import Selection, resolve_project
+from .review_brief import Resume
 from .summary import _bounded_snapshot, _read, pin_comparison_evidence
 from .tracking import COVERAGE_LIMITATION, run_summaries
 from .workspace import Key, Review, Workspace
@@ -91,9 +92,13 @@ class _Scope:
     reviews: dict[str, _Question]
 
 
-def _load(path: Path) -> _Scope | None:
+def _load(path: Path, resume: Resume | None = None) -> _Scope | None:
+    if resume and not resume.allowed():
+        return None
     try:
         data, launch_snapshot = _read(path.parent, path.name, _MAX_BYTES)
+        if resume and launch_snapshot.sha256 != resume.request.launch_sha256:
+            return None
         launch = _Launch.model_validate(tomllib.loads(data.decode()))
         if launch.version == "review-launch-v1" and any(
             e.coverage for q in launch.reviews for e in q.evidence
@@ -125,6 +130,8 @@ def _load(path: Path) -> _Scope | None:
             if _bounded_snapshot(path.parent, snapshot.path, _MAX_BYTES) != snapshot:
                 return None
         allowed = {review["id"] for review in preview["reviews"]}
+        if resume:
+            allowed.intersection_update({launch.selection})
         return _Scope(
             launch_snapshot.sha256,
             registry,
@@ -139,14 +146,22 @@ def _load(path: Path) -> _Scope | None:
 class ReviewConnection:
     """A caller can lose access mid-turn. New grants require a fresh connection."""
 
-    def __init__(self, launch: Path, *, measurements: MeasurementReview | None = None):
+    def __init__(
+        self,
+        launch: Path,
+        *,
+        measurements: MeasurementReview | None = None,
+        resume: Resume | None = None,
+    ):
+        self._resume = resume
         self._path = launch.absolute()
-        self._initial = _load(self._path)
+        self._initial = _load(self._path, resume)
         self._pinned = {
             key: next((e for e in q.evidence if e.revision == q.latest), None)
             for key, q in (self._initial.reviews.items() if self._initial else ())
         }
         self._coverage = self._pin_coverage()
+        self._resume_row: DecisionRow | None = None
         self._measurements = self._pin_measurements(measurements)
         self._turn = token_urlsafe(24)
         self._revoked: set[str] = set()
@@ -187,6 +202,19 @@ class ReviewConnection:
             )
         ):
             return None
+        if self._resume:
+            request = self._resume.request
+            for row in decision_view(**source.inputs).rows:
+                if (
+                    row.metric_id == request.check_id
+                    and row.window_id == request.window_id
+                    and row.unit == request.unit
+                    and row.preferred == request.preferred
+                ):
+                    self._resume_row = row
+                    break
+            else:
+                return None
         return deepcopy(source)
 
     def inspection_ids(self) -> list[str]:
@@ -198,18 +226,47 @@ class ReviewConnection:
             for name in pinned.measurements:
                 if name in pinned.checks and name not in ids:
                     ids.append(name)
+        if self._resume:
+            check = self._resume.request.check_id
+            return [check] if check != "coverage" and check in ids else []
         return ids
+
+    def _can_resume(self, scope: _Scope) -> bool:
+        resume = self._resume
+        if not resume:
+            return True
+        source = self._measurements
+        if not (
+            source
+            and source.window_id == resume.request.window_id
+            and source.offset_seconds == 0
+            and self.inspection_ids()
+        ):
+            return False
+        evidence = self._pinned[scope.selection]
+        try:
+            catalog = _bounded_snapshot(
+                self._path.parent, evidence.coverage.catalog, _MAX_BYTES
+            )
+        except ValueError:
+            return False
+        return (
+            catalog.sha256 == resume.request.catalog_sha256
+            and self._coverage() == source.inputs["evidence"]
+            and resume.allowed()
+        )
 
     def _questions(self) -> dict[str, tuple[_Question, _Evidence | None]] | None:
         initial = self._initial
         if initial is None:
             return None
-        current = _load(self._path)
+        current = _load(self._path, self._resume)
         if (
             current is None
             or initial.registry != current.registry
             or initial.binding != current.binding
             or initial.selection != current.selection
+            or not self._can_resume(current)
         ):
             self._initial = None
             return None
@@ -234,11 +291,11 @@ class ReviewConnection:
         initial = self._initial
         questions = self._questions()
         if not initial or not questions or initial.selection not in questions:
-            return {"status": "unavailable"}
+            return self._resume.refusal() if self._resume else {"status": "unavailable"}
         question, evidence = questions[initial.selection]
         if evidence is None:
             return {"status": "unavailable"}
-        return {
+        review = {
             "schema": "review-v1",
             "status": "ready",
             "project": initial.binding.project,
@@ -252,6 +309,16 @@ class ReviewConnection:
             "measurements": list(evidence.measurements),
             "checks": list(evidence.checks),
         }
+
+        if self._resume:
+            request = self._resume.request
+            review["question"] = request.question
+            review["checks"] = [request.check_id]
+            review["measurements"] = [request.check_id]
+            review["brief"] = request.preview(
+                review, initial.binding.policy_version, self._resume_row
+            )
+        return review
 
     def can_inspect(self) -> bool:
         return self._coverage is not None and self.get_review()["status"] == "ready"
@@ -303,14 +370,21 @@ class ReviewConnection:
         row = next((r for r in view.rows if r.metric_id == check_id), None)
         if not row or row.window_id != binding.window_id or not self.can_inspect():
             return unavailable
+        code, next_step = view.code, view.next_step
+        if self._resume and view.status == "review":
+            if row.change == "unchanged":
+                code, next_step = "unchanged", "Review the planned intervals."
+            else:
+                code = "changed"
+                next_step = f"Inspect interval {row.window_id} before drawing conclusions."
         return {
             "schema": "review-measurement-v1",
             "status": "ready" if view.status == "review" else "blocked",
             **source,
             "scored_offset_seconds": str(binding.offset_seconds),
             "row": row.model_dump(exclude={"label"}),
-            "code": view.code,
-            "next_step": view.next_step,
+            "code": code,
+            "next_step": next_step,
             "limitation": view.limitations,
         }
 
@@ -355,7 +429,7 @@ class ReviewConnection:
         initial = self._initial
         questions = self._questions()
         if not initial or questions is None:
-            return {"status": "unavailable"}
+            return self._resume.refusal() if self._resume else {"status": "unavailable"}
         visible = {}
         # Offsets count the original filtered list even when earlier grants disappear.
         position = 0
@@ -375,7 +449,7 @@ class ReviewConnection:
             readable = key == initial.selection and evidence is not None
             visible[position - 1] = {
                 "id": question.id,
-                "label": question.label,
+                "label": self._resume.request.question if self._resume else question.label,
                 "capability": question.capability,
                 "status": state,
                 "blockers": blockers,

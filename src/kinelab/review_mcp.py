@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .job_status import JobReview, can_read_job, job_status
+from .review_brief import Resume
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -18,7 +19,11 @@ FILTERS = {
 
 
 async def serve(
-    launch: Path, *, measurements: MeasurementReview | None = None, job: JobReview | None = None
+    launch: Path,
+    *,
+    measurements: MeasurementReview | None = None,
+    job: JobReview | None = None,
+    resume: Resume | None = None,
 ) -> None:
     try:
         from mcp import MCPError, stdio_server, types
@@ -26,7 +31,7 @@ async def serve(
     except ModuleNotFoundError:
         raise SystemExit("Install the kinelab[mcp] extra to use the stdio server.") from None
 
-    connection = ReviewConnection(launch, measurements=measurements)
+    connection = ReviewConnection(launch, measurements=measurements, resume=resume)
 
     def tool(name, description, properties):
         schema = {"type": "object", "properties": properties, "additionalProperties": False}

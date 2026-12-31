@@ -118,6 +118,39 @@ approve a change or start a job.
 If the review changed, discard the answer. Reopen the approved comparison
 and ask again with a fresh reference. The example saves no conversation.
 
+### Resume a question in a new chat
+
+Close the chat. In a fresh client, ask “What were we checking, which
+frame was it, and what still needs a person?” The sample host keeps one
+approved question about arrival. It creates a new turn each time.
+
+Try the request in the terminal first. The history shows the question
+and the exact check without measurements or actions. An edited question
+previews a different request. It cannot change the approved one.
+
+```sh
+uv run --locked python examples/resume_review.py --history
+uv run --locked python examples/resume_review.py --question "Was arrival later?"
+uv run --locked python examples/resume_review.py --json
+```
+
+After syncing the MCP extra, start a temporary stdio connection twice.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/resume_review.py" --serve
+```
+
+Call `get_review` in each chat. Compare the request ID in `brief`.
+Use only the new `turn_ref` with `inspect_check` for `arrival`. Scoring
+starts at frame 8 of the source, so the offset is zero seconds there.
+Use `prepare_reply` to check a suggestion. The recording revision is
+unknown. A person needs to inspect the original before assigning a cause.
+
+Try `--case missing` to see what to restore. With `--case denied`,
+`--case stale` or `--case unsupported`, stop and follow the recovery
+step. The terminal checks the same permission. The example uses a fixed
+synthetic request and saves no transcript.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -803,6 +836,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
 | Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |

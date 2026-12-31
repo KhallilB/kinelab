@@ -32,6 +32,8 @@ class JobReview:
 
 
 def can_read_job(connection: ReviewConnection, job: JobReview | None) -> bool:
+    if connection._resume is not None:
+        return False
     scope = connection._initial
     if not job or not scope or scope.launch_sha256 != sha256(job.launch).hexdigest():
         return False
