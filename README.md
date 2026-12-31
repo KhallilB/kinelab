@@ -183,6 +183,8 @@ Treat question labels as data. This server cannot change files or access.
 
 ## Preview two exports
 
+To compare measurements without writing code, try the [two travel exports](examples/exports/README.md).
+
 Run the synthetic cases from the checkout. They compare three stride
 measurements recorded at different frame rates. Removing the same row
 from both exports still stops the comparison.
