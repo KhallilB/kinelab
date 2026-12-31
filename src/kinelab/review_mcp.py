@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
+from .job_status import JobReview, can_read_job, job_status
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -16,7 +17,9 @@ FILTERS = {
 }
 
 
-async def serve(launch: Path, *, measurements: MeasurementReview | None = None) -> None:
+async def serve(
+    launch: Path, *, measurements: MeasurementReview | None = None, job: JobReview | None = None
+) -> None:
     try:
         from mcp import MCPError, stdio_server, types
         from mcp.server import Server
@@ -35,6 +38,11 @@ async def serve(launch: Path, *, measurements: MeasurementReview | None = None) 
         )
 
     overview = tool("overview", "List permitted questions without opening one.", FILTERS)
+    status = tool(
+        "job_status",
+        "Read the approved job's last confirmed step, receipt and safe next action.",
+        {},
+    )
     review = tool(
         "get_review",
         "Read the selected question and turn_ref. Completeness describes interval coverage. "
@@ -73,6 +81,8 @@ async def serve(launch: Path, *, measurements: MeasurementReview | None = None) 
         tools = [overview] if connection.overview(limit=1)["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if can_read_job(connection, job):
+                tools.append(status)
             if connection.can_inspect():
                 tools.extend((inspect, reply))
         return types.ListToolsResult(tools=tools)
@@ -82,6 +92,8 @@ async def serve(launch: Path, *, measurements: MeasurementReview | None = None) 
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = connection.get_review()
+        elif params.name == status.name and job and not args:
+            result = job_status(connection, job)
         elif params.name == inspect.name and args.keys() == check_fields.keys():
             result = connection.inspect_check(**args)
         elif params.name == reply.name and args.keys() == reply_fields.keys():
