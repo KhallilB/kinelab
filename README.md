@@ -393,6 +393,30 @@ For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
 
+## Check a table value
+
+The synthetic draft reports 4 mm of drift. Compare it with the saved result
+before quoting it. Keep each proposed decimal as a string to preserve its
+precision. Use a receipt digest from a separate trusted source.
+
+```sh
+uv run --locked python - <<'PY'
+from pathlib import Path
+from kinelab.citations import ClaimManifest, check_claims
+
+draft = ClaimManifest.model_validate_json(Path("examples/claims.json").read_bytes())
+result = check_claims(
+    draft, Path("examples/verified-run"), approved_project="movement",
+    receipt_sha256="4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864",
+)
+print(result)
+PY
+```
+
+Expect `claim_mismatch` at `table.1`. The run recorded 3 mm. Review the
+source, correct the draft and check again. Nothing was edited or published.
+A match checks the quoted value. It cannot establish a cause.
+
 ## Choose a review question
 
 [Open the offline review example](CONTRIBUTING.md#preview-review-questions)
@@ -658,6 +682,22 @@ to controls. Choose whether a zero reference blocks or requires an exact zero.
 Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
+
+## Reopen a blind sequence
+
+Run `uv run --locked python examples/blind_trials.py` to create and reopen
+a temporary study. You see six trials for one rater. Each trial has three
+random tokens. A new demonstration creates fresh tokens.
+
+The example simulates approval and receipt checks. In your host, authenticate
+the rater, verify both runs and pass their IDs and an independently approved
+protocol digest to `assign_trials`. Retain the private store and protocol.
+Give the client only `trials_for` that rater. Keep the seed, filenames,
+source labels and answer key on the server.
+
+The two raters see opposite sides for each source. Each sees the candidate
+on the left three times. Repeated frames count against the reuse cap and
+add no trials. This example collects no responses.
 
 ## Preview an experiment
 
@@ -980,6 +1020,26 @@ approved participants. Keep the original file and verify its receipt.
 Apply the quality and eligibility checks before training. An unsupported
 host stops with `isolation_unavailable`.
 
+## Resume a synthetic fit
+
+Run `uv run --locked python examples/training_resume.py`. The example
+fits a line to a growing series on the CPU. It saves the first step,
+opens that checkpoint and resumes at step two. You should see three
+losses and `"matched": true`. The final checkpoint matches the one from
+an uninterrupted run. Both temporary directories disappear on exit.
+
+For each run, give `train_step` a dedicated local POSIX directory and
+retain the last returned reference separately. Keep the directory and
+its attempt markers together. Bind the approved recipe to your trainer,
+data providers and CPU slot. The host must keep permissions and inputs
+stable during each operation. Use `inspect_checkpoint` for a read-only
+check of the saved state and its parents.
+
+A changed source, split, mask or model needs a new approved run. Keep
+the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
+check whether the trainer ran and account for the cost before starting
+a new run. Retrying that step will stop at the saved attempt marker.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1037,11 +1097,13 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
+| Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
@@ -1066,6 +1128,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
+| Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
