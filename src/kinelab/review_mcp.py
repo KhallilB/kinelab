@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 
+from .action_tools import ActionSession, ApprovedAction
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
@@ -25,18 +26,20 @@ async def serve(
     *,
     measurements: MeasurementReview | None = None,
     job: JobReview | None = None,
+    action: ApprovedAction | None = None,
     resume: Resume | None = None,
     incidents: IncidentReview | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
-    await _serve(connection, job=job, incidents=incidents, pending=pending)
+    await _serve(connection, job=job, action=action, incidents=incidents, pending=pending)
 
 
 async def _serve(
     connection: ReviewConnection,
     *,
     job: JobReview | None = None,
+    action: ApprovedAction | None = None,
     incidents: IncidentReview | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
@@ -54,6 +57,42 @@ async def _serve(
             input_schema=schema,
             annotations=types.ToolAnnotations(read_only_hint=True, open_world_hint=False),
         )
+
+    actions = ActionSession(connection, action) if action else None
+    action_tools = {}
+    if actions:
+        fields = {"turn_ref": {"type": "string"}, "request_ref": {"type": "string"}}
+        for name, description, handler in (
+            (
+                "preview_action",
+                "Preview the fixed synthetic evaluation before asking the operator for approval.",
+                actions.preview,
+            ),
+            (
+                "submit_action",
+                "Submit the previewed evaluation only after separate operator approval. Retry with the same reference.",
+                actions.submit,
+            ),
+            (
+                "action_status",
+                "Read the original evaluation status without submitting work.",
+                actions.status,
+            ),
+        ):
+            item = tool(
+                name,
+                description,
+                {"turn_ref": fields["turn_ref"]} if name == "preview_action" else fields,
+            )
+            item.input_schema["required"] = list(item.input_schema["properties"])
+            if name == "submit_action":
+                item.annotations = types.ToolAnnotations(
+                    read_only_hint=False,
+                    destructive_hint=False,
+                    idempotent_hint=True,
+                    open_world_hint=False,
+                )
+            action_tools[name] = (item, handler)
 
     overview = tool("overview", "List permitted questions without opening one.", FILTERS)
     status = tool(
@@ -120,6 +159,8 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if actions and actions.available():
+                tools.extend(item for item, _ in action_tools.values())
             if permitted(connection, incidents):
                 tools.append(incident)
             if (
@@ -147,6 +188,10 @@ async def _serve(
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = connection.get_review()
+        elif params.name in action_tools:
+            item, handler = action_tools[params.name]
+            if args.keys() == item.input_schema["properties"].keys():
+                result = handler(**args)
         elif (
             params.name == incident.name
             and incidents

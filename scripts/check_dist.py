@@ -11,6 +11,7 @@ VERSION = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"
 ROOT = f"kinelab-{VERSION}"
 MODULES = {
     "kinelab/__init__.py",
+    "kinelab/action_tools.py",
     "kinelab/admission.py",
     "kinelab/authority.py",
     "kinelab/balance.py",
