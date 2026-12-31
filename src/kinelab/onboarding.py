@@ -32,6 +32,7 @@ def guide_import(
     *,
     store: Path,
     apply: str | None = None,
+    reconcile: bool = False,
     demo: bool = False,
     request: ImportRequest | None = None,
     approved_project: str | None = None,
@@ -105,6 +106,10 @@ def guide_import(
         if apply is not None:
             if apply != token:
                 return _error("stale_preview")
+            if reconcile:
+                if not _matches(store, approved_project, token, payload):
+                    return _error("import_conflict")
+                return _success("already_saved", token, mapping, len(receipt.rows), demo, store)
             try:
                 publish_import(
                     request,

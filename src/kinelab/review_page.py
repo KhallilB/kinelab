@@ -10,13 +10,24 @@ from .workspace import Workspace
 from .workspace_context import ReviewGrants, workspace_context
 
 
-def _page(heading: str, message: str, questions: str = "") -> str:
+def _page(
+    heading: str,
+    message: str,
+    questions: str = "",
+    *,
+    title: str = "Review questions",
+    context: str = "Review preview",
+    styles: tuple[str, ...] = (
+        "node_modules/@kb.ui/css/dist/styles.css",
+        "examples/kinelab.css",
+    ),
+) -> str:
+    links = "".join(f'<link rel="stylesheet" href="{escape(url)}">' for url in styles)
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review questions · Kinelab</title>
-<link rel="stylesheet" href="node_modules/@kb.ui/css/dist/styles.css">
-<link rel="stylesheet" href="examples/kinelab.css">
+<title>{escape(title)} · Kinelab</title>
+{links}
 <main class="review-page">
   <p class="kb-status">
     <svg aria-hidden="true" width="50" height="32" viewBox="0 0 50 32" fill="none">
@@ -28,7 +39,7 @@ def _page(heading: str, message: str, questions: str = "") -> str:
         <circle cx="46" cy="26" r="3"/>
       </g>
     </svg>
-    <b>Kinelab</b> · Review preview
+    <b>Kinelab</b> · {escape(context)}
   </p>
   <h1>{escape(heading)}</h1>
   <p>{escape(message)}</p>
