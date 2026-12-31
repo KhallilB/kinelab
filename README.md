@@ -132,6 +132,24 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+## Replay a column mapping
+
+You can reuse a reviewed TOML profile when a source uses different column names,
+units or timing. Save the profile and keep its approved SHA-256 separately.
+Choose matching units or an explicit conversion from centimeters to meters.
+
+```sh
+uv run --locked kinelab preview-csv --policy examples/csv-preview/distance.json \
+  --source measurements --split demo --profile examples/csv-preview/distance.toml \
+  --profile-sha256 43062fb044cbc66b282a3c5a2c22dbb1c98305f4fe331859d5b72585b2f16c68 \
+  < examples/csv-preview/distance.csv
+```
+
+The preview counts one row. In Python, `replay_mapping` preserves ID `001`
+and returns 3/4 meter at 1/20 second. No converted file is saved.
+If the columns or profile changed, keep the original and review the new mapping
+before approving another digest.
+
 ## Preview an approved CSV
 
 From the repository root, check the [two-row sample](examples/csv-preview/).
@@ -187,6 +205,22 @@ A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
 
+## Check every participant in a recording
+
+Use `kinelab.quality.check_quality` in Python when you have visibility
+intervals and measurements for each participant. Define the required
+participants, frame range and limits in a `QualityPlan`. The first frame
+is included. The end frame is excluded.
+
+For example, a plan might allow ten consecutive hidden frames. Two
+five-frame gaps separated by a visible frame stay within that limit.
+Eleven consecutive hidden frames for either participant block the pair.
+
+Inspect the counts for visibility, floor, reprojection, recovery and
+clearance. A missing observation needs more evidence. A failed reading
+exceeds the project's limit. Check units before comparing values.
+Kinelab does not infer poses or choose thresholds for you.
+
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. Only saved comparison
@@ -194,10 +228,12 @@ summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
+| Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
