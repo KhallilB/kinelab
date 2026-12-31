@@ -24,17 +24,23 @@ That test catches a gap even when both runs skip the same interval.
 ## Add a feature
 
 Start with a small example of what someone could get wrong. See the
-[comparison tests](tests/test_pairing.py) for examples. Extend an existing
+[comparison tests](src/kinelab/test_pairing.py) for examples. Extend an existing
 case when it covers the same decision. Check the result people rely on,
 such as a blocked comparison or an exit code.
 
 Keep each rule in one place. For example, the terminal and browser both call
 `compare()` for the result and `next_step()` for advice.
 
-For a new task, start with one module in `src/kinelab/`, a matching test file
-and a small example in `examples/`. Put instructions beside the example.
-Add new package files to the archive check. If a file format must change,
-give it a new version and show how to migrate. Keep existing JSON codes stable.
+Put tests beside the code they cover. For example, `pairing.py` and
+`test_pairing.py` live together in `src/kinelab/`. Run one file while you work.
+
+```sh
+uv run --locked pytest src/kinelab/test_pairing.py
+```
+
+Use an existing module when the rule belongs there. For a new workflow, add a
+small example and instructions in `examples/`. Keep JSON codes stable. If a file
+format must change, give it a new version and show how to migrate.
 
 ## Before you submit
 
@@ -44,8 +50,9 @@ uv run --locked ruff check
 uv run --locked pytest -q
 ```
 
-CI tests the installed package on Python 3.12 and 3.13. If you changed what
-ships, inspect the source archive and wheel too.
+CI tests the installed package on Python 3.12 and 3.13. uv leaves `test_*.py`
+out of both archives. When you add a runtime module, update the list in
+`scripts/check_dist.py` and check the build.
 
 ```sh
 uv build --no-sources

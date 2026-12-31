@@ -85,7 +85,7 @@ def test_cli_blocks_without_disclosing_input(tmp_path):
 
 
 def test_blocked_comparison_explains_how_to_recover():
-    demo = Path(__file__).parents[1] / "examples" / "locomotion-demo"
+    demo = Path(__file__).parents[2] / "examples" / "locomotion-demo"
     result = run(
         [
             "kinelab",

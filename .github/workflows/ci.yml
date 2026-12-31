@@ -38,4 +38,5 @@ jobs:
       - name: Test the installed wheel
         run: |
           uv pip install --python .venv/bin/python --no-deps dist/*.whl
-          uv run --no-sync pytest -q
+          # Load the installed package before pytest imports adjacent test files.
+          uv run --no-sync pytest -q -p kinelab

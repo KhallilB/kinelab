@@ -4,7 +4,7 @@ from subprocess import run
 
 import pytest
 
-EXAMPLES = Path(__file__).parents[1] / "examples" / "workspaces"
+EXAMPLES = Path(__file__).parents[2] / "examples" / "workspaces"
 
 
 def preview(path, *options):
