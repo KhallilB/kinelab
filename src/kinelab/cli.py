@@ -15,10 +15,11 @@ from pydantic import TypeAdapter
 from .admission import Admission, AdmissionError, Policy
 from .csv_input import REAPPROVAL, preview_csv
 from .feedback import next_step
-from .pairing import Coverage, Digest, compare
+from .pairing import Comparison, Coverage, Digest, compare
 from .projects import resolve_project
 from .receipt import ReceiptError, parse_receipt, resolve_receipt
 from .snapshot import SnapshotError
+from .summary import comparison_summary
 from .workspace import Workspace
 
 _DIGEST = TypeAdapter(Digest)
@@ -265,6 +266,31 @@ def _csv_command(args: argparse.Namespace) -> int:
     return 0 if result["status"] == "preview" else 2
 
 
+def _coverage_lines(result: Comparison) -> None:
+    line(f"Coverage {result.status} · Planned intervals: {result.expected}")
+    for role in ("baseline", "candidate"):
+        diff = getattr(result, role)
+        line(f"{role.title()}: {diff.missing} missing, {diff.unexpected} extra")
+        if diff.changed:
+            line(f"Changed fields: {', '.join(diff.changed)}")
+
+
+def _summary_command(args: argparse.Namespace) -> int:
+    result = comparison_summary(args.catalog, args.alias)
+    if args.json:
+        print(result.model_dump_json(by_alias=True, exclude_none=True))
+    else:
+        if result.coverage is not None:
+            _coverage_lines(result.coverage)
+        else:
+            line(f"Comparison {result.status}")
+        line(result.code)
+        line(result.next_step)
+    if result.status == "matched":
+        return 0
+    return 1 if result.status in ("blocked", "stale") else 2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="kinelab",
@@ -309,9 +335,18 @@ def main() -> int:
     csv.add_argument("--policy", required=True, type=Path, help="Trusted JSON source catalog")
     csv.add_argument("--source", required=True, help="Approved source ID")
     csv.add_argument("--split", required=True, help="Approved split")
-    for command in (check, workspace, verify, csv):
+    summary = commands.add_parser(
+        "summary", help="Check coverage for two pinned runs", allow_abbrev=False
+    )
+    summary.add_argument("alias", help="Comparison name from the approved catalog")
+    summary.add_argument(
+        "--catalog", required=True, type=Path, help="Trusted comparison catalog"
+    )
+    for command in (check, workspace, verify, csv, summary):
         command.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args()
+    if args.command == "summary":
+        return _summary_command(args)
     if args.command == "preview-csv":
         return _csv_command(args)
     if args.command == "workspace":
@@ -331,12 +366,7 @@ def main() -> int:
     if args.json:
         print(result.model_dump_json())
     else:
-        line(f"Coverage {result.status} · Planned intervals: {result.expected}")
-        for role in ("baseline", "candidate"):
-            diff = getattr(result, role)
-            line(f"{role.title()}: {diff.missing} missing, {diff.unexpected} extra")
-            if diff.changed:
-                line(f"Changed fields: {', '.join(diff.changed)}")
+        _coverage_lines(result)
         if result.status == "blocked":
             line("Your files are unchanged.")
         line(next_step(result))
