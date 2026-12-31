@@ -10,6 +10,8 @@ the stop. They still inspect the movement in their own animation viewer.
 
 ## What you can do today
 
+- [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
+  question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
   such as heel contact or the point where an animation loops.
 - [Check test coverage](examples/locomotion-demo/). Compare each run with
@@ -21,6 +23,42 @@ the stop. They still inspect the movement in their own animation viewer.
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
   `kinelab preflight` to get the same results in a format tools can read.
+
+## Ask about a stop in chat
+
+Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
+The example uses the official MCP client. It needs no model or saved client settings.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py
+```
+
+At frame 8, the baseline covers the one planned interval. The candidate
+missed one and added another. Restore the planned stop before comparing
+motion. A coverage check alone cannot tell you why the foot slid.
+
+To try this with a chat client that supports temporary stdio servers,
+run `uv sync --locked --extra mcp` and use this command from the checkout.
+
+```sh
+"$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/inspect.toml"
+```
+
+Ask “Was the stop included?” Then ask “What did each run miss, and what
+should I check next?” The client should call `get_review`, then
+`inspect_check` with that session’s `turn_ref` and `check_id` set to
+`coverage`. Read the comparison status in `summary`. A completed check
+can report a blocked comparison. Stop the server to end the session.
+
+Only the host chooses the launch file. Use trusted files on stable local
+storage. The new `review-launch-v2` example binds the selected revision to
+a catalog and alias under `reviews.evidence.coverage`. The original
+`review-launch-v1` still supports discovery. A listed check describes
+the review. Confirm the tool is available before calling it.
+
+If the check is unavailable, confirm access and reconnect using the
+approved launch file. For a changed input, restore the approved bytes or
+request a new review. Never reuse a reference across connections.
 
 ## Try it
 
@@ -623,6 +661,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
 | Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
