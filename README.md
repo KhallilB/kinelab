@@ -60,6 +60,35 @@ If the check is unavailable, confirm access and reconnect using the
 approved launch file. For a changed input, restore the approved bytes or
 request a new review. Never reuse a reference across connections.
 
+### Find the first violation
+
+Ask “Where did drift first exceed the limit?” Then ask “What happened
+next?” This example adds synthetic diagnostics to the approved stop.
+These readings cannot fill a gap in the candidate export.
+
+```sh
+uv run --locked python examples/review_incidents.py
+```
+
+Enter each command on its own line. Use `first` to find tick 8. Drift rose
+from 1 to 3 mm against a 2 mm maximum. Use `next` to reach tick 10.
+The reading is 5 mm. The previous value is unknown because frame 9 is
+missing. Use `filter speed` to hide all three violations. No speed readings
+are available. Use `clear` to return to tick 10. Only `seek` moves the
+sample playback cursor. Use `quit` to exit. Add `--json` for structured output.
+
+For a temporary chat session after syncing the MCP extra, run
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_incidents.py" --serve
+```
+
+Call `get_review`, then `review_incident` with the current `turn_ref` and
+`direction` set to `first`. Include the returned `event_ref` for `next`
+or `previous`. Use `current` and the same reference to check a `metric`
+filter. Omit the filter to clear it. Check the total, gaps and measurement
+support before interpreting a count. Chat cannot move playback.
+
 ### Follow a number back to both runs
 
 Ask “Both values fell. Did both improve?” Then ask “Where did that
@@ -150,6 +179,34 @@ Try `--case missing` to see what to restore. With `--case denied`,
 `--case stale` or `--case unsupported`, stop and follow the recovery
 step. The terminal checks the same permission. The example uses a fixed
 synthetic request and saves no transcript.
+
+### Check a later frame in chat
+
+Ask “What did we measure here, and what do we know two frames later?”
+The reviewer is now at frame 12. The original question concerned frame 8.
+Compare the proposed frame with an explicit choice in the sample host.
+
+```sh
+uv run --locked python examples/return_moment.py
+uv run --locked python examples/return_moment.py --accept
+```
+
+The first command leaves the selection at 12. The second opens frame 10.
+Both cite the runner in draft `draft-a` with the path and pose layers.
+At frame 8 the baseline is 180 seconds, or 3 minutes. That is 1.5 seconds
+above this sample’s diagnostic limit. Frame 10 is one third of a second
+into the recording. Its measurement is unknown.
+
+After syncing the MCP extra, use this temporary stdio command.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/return_moment.py" --serve
+```
+
+Call `get_review`, then `cite_moment` with this session’s `turn_ref`.
+Only the host can accept the offer. A host can retain the pending request
+in memory across clients. Restarting this example creates a new request.
+If the recording changes, keep the current frame and reopen the request.
 
 ## Try it
 
@@ -931,12 +988,14 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
+| Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Check a later frame | [Frame example](#check-a-later-frame-in-chat) | MCP `cite_moment` | Keep the approved request in the host | `moment_unavailable` — verify both frames |
 | Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
 | Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
