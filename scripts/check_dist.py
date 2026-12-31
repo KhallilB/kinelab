@@ -16,6 +16,7 @@ MODULES = {
     "kinelab/cli.py",
     "kinelab/csv_input.py",
     "kinelab/feedback.py",
+    "kinelab/ingest.py",
     "kinelab/mapping.py",
     "kinelab/mcp.py",
     "kinelab/observations.py",
