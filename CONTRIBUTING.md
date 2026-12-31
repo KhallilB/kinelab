@@ -8,7 +8,7 @@ uv sync --locked
 uv run --locked pytest -q -k identical_omissions
 ```
 
-That test catches a gap even when both runs skip the same interval.
+This test checks that Kinelab reports a missing interval in both runs.
 
 ## Where to make a change
 
@@ -27,6 +27,9 @@ Start with a small example of what someone could get wrong. See the
 [comparison tests](src/kinelab/test_pairing.py) for examples. Extend an existing
 case when it covers the same decision. Check the result people rely on,
 such as a blocked comparison or an exit code.
+
+When you write instructions, name the input, the result and the next step.
+Use the same terms in the command output and the guide.
 
 Keep each rule in one place. For example, the terminal and browser both call
 `compare()` for the result and `next_step()` for advice.

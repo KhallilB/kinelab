@@ -1,15 +1,17 @@
-# Compare two runs
+# Check two runs against a plan
 
-Start in this folder. Use three TOML files you trust.
+Run the check from this folder. Each TOML file lists time intervals and
+identifies the test group, dataset and scoring tool. Use files you trust.
 
 | File | What goes in it |
 |---|---|
 | [plan.toml](plan.toml) | What you decided to test before either run |
-| [baseline.toml](baseline.toml) | What the original run covered |
-| [candidate.toml](candidate.toml) | What the new run covered |
+| [baseline.toml](baseline.toml) | The intervals the original run recorded |
+| [candidate.toml](candidate.toml) | The intervals the new run recorded |
 
-Keep the plan fixed. Export each run's actual results separately. Copying the
-plan into either result can hide a missing interval.
+Keep the plan fixed. Export each run's recorded intervals separately.
+Kinelab checks each run against the plan, so it can count an interval
+as missing in both runs.
 
 ```sh
 uv run --locked kinelab preflight plan.toml baseline.toml candidate.toml --json

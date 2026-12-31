@@ -1,14 +1,16 @@
 # Preview a project
 
-A workspace file lists what you can review in a project. Run this from the
-repository root to see the sections and questions in [layers.toml](layers.toml).
+The workspace command lists the review questions and sections defined in a
+project file. It doesn't open a viewer or run a task.
+
+From the repository root, preview [layers.toml](layers.toml).
 
 ```sh
 uv run --locked kinelab workspace examples/workspaces/layers.toml
 ```
 
-Look for **Loop seam**. This question needs a timeline, so the file lists
-`timeline` under `capabilities`. A preview doesn't open a viewer or run a task.
+The preview lists **Loop seam**. This review uses a timeline, which the
+file lists under `capabilities`.
 
 ## Try a different file
 

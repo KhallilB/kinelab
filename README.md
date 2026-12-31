@@ -1,33 +1,37 @@
 # Kinelab
 
-Did both animation runs include everything you planned to test?
-
-Suppose you planned to check a walk, a turn and a stop. If both runs skip the
-stop, their lists still match each other. Kinelab checks each list against
-your plan and flags the gap.
+Kinelab checks two animation runs against a test plan. It reports how many
+time intervals are missing or extra in each run.
 
 ## Try it
 
-From the repository root, use [uv](https://docs.astral.sh/uv/getting-started/installation/)
-with Python 3.12 or 3.13. The sample files are included.
+The sample plan lists a walk, a turn and a stop. The original run (the
+baseline) includes all three. The new run (the candidate) leaves out the stop.
+
+Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
+and Python 3.12 or 3.13.
 
 ```sh
 cd examples/locomotion-demo
 uv run --locked kinelab preflight plan.toml baseline.toml partial.toml
 ```
 
-You'll see **Coverage blocked**. The new run is missing the stop. The command
-exits with code 1 so a script can stop here too.
+Kinelab reports **Coverage blocked** and one missing interval in the candidate.
+The command exits with code 1. Compare [the plan](examples/locomotion-demo/plan.toml) with
+[the candidate](examples/locomotion-demo/partial.toml) to see which one.
 
-Try the complete run from the same folder.
+Run the same check with the complete candidate.
 
 ```sh
 uv run --locked kinelab preflight plan.toml baseline.toml candidate.toml
 ```
 
-**Coverage matched** means both lists cover all three planned intervals and
-agree on the data and scoring method. Kinelab checks what the files say.
-It doesn't inspect the animation or tell you which run looks better.
+Kinelab reports **Coverage matched** and exits with code 0. Both runs list
+all three intervals. Their test group, dataset hash and scoring tool hash
+also match the plan.
+
+This check reads the three TOML files. Verify the underlying data and scoring
+tool before comparing scores. Kinelab doesn't assess animation quality.
 
 ## Where to go next
 
