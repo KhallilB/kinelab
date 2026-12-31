@@ -9,6 +9,7 @@ from pathlib import Path
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
+from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
 from .review_return import PendingReturn
 
 URI = "kinelab://review/current"
@@ -25,16 +26,18 @@ async def serve(
     measurements: MeasurementReview | None = None,
     job: JobReview | None = None,
     resume: Resume | None = None,
+    incidents: IncidentReview | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
-    await _serve(connection, job=job, pending=pending)
+    await _serve(connection, job=job, incidents=incidents, pending=pending)
 
 
 async def _serve(
     connection: ReviewConnection,
     *,
     job: JobReview | None = None,
+    incidents: IncidentReview | None = None,
     pending: PendingReturn | None = None,
 ) -> None:
     try:
@@ -64,6 +67,17 @@ async def _serve(
         "Check each measurement separately before quoting it.",
         {},
     )
+    incident = tool(
+        "review_incident",
+        "Read one violation without seeking. Pass its event_ref for next or previous. Omit metric to clear the filter.",
+        {
+            "turn_ref": {"type": "string"},
+            "direction": {"type": "string", "enum": list(DIRECTIONS)},
+            "event_ref": {"type": "string"},
+            "metric": {"type": "string"},
+        },
+    )
+    incident.input_schema["required"] = ["turn_ref", "direction"]
     check_fields = {
         "turn_ref": {"type": "string"},
         "check_id": {"type": "string", "enum": connection.inspection_ids()},
@@ -106,6 +120,8 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if permitted(connection, incidents):
+                tools.append(incident)
             if (
                 pending
                 and pending.cite(connection, connection.get_review().get("turn_ref"))["status"]
@@ -123,6 +139,14 @@ async def _serve(
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = connection.get_review()
+        elif (
+            params.name == incident.name
+            and incidents
+            and {"turn_ref", "direction"}
+            <= args.keys()
+            <= incident.input_schema["properties"].keys()
+        ):
+            result = review_incident(connection, incidents, **args)
         elif params.name == moment.name and pending and args.keys() == {"turn_ref"}:
             result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
