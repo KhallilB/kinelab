@@ -1,6 +1,8 @@
 """Read verified coverage summaries from an operator-selected comparison catalog."""
 
 import tomllib
+from collections.abc import Callable
+from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
@@ -162,9 +164,23 @@ def _require_unchanged(root: Path, snapshot: Snapshot, limit: int, code: str) ->
         raise _Refusal(code)
 
 
-def _compare(catalog: Path, alias: str) -> Comparison:
+def pin_comparison(catalog: Path, alias: str) -> Callable[[], ComparisonSummary]:
+    """A new grant or catalog requires a new connection."""
+    try:
+        entry, snapshot = _entry(catalog, alias)
+        selected = _select(catalog.parent, entry)
+    except _Refusal as error:
+        return partial(_refusal, str(error))
+    return partial(comparison_summary, catalog, alias, pin=(snapshot, selected))
+
+
+def _compare(catalog: Path, alias: str, pin: tuple[Snapshot, Selection] | None) -> Comparison:
     entry, catalog_snapshot = _entry(catalog, alias)
+    if pin and catalog_snapshot != pin[0]:
+        raise _Refusal("catalog_changed")
     selected = _select(catalog.parent, entry)
+    if pin and selected != pin[1]:
+        raise _Refusal("project_changed")
     root = selected.root
 
     baseline, baseline_snapshot = _receipt(root, entry.baseline)
@@ -193,10 +209,12 @@ def _compare(catalog: Path, alias: str) -> Comparison:
     return compare(plan, baseline_inventory, candidate_inventory)
 
 
-def comparison_summary(catalog: Path, alias: str) -> ComparisonSummary:
+def comparison_summary(
+    catalog: Path, alias: str, *, pin: tuple[Snapshot, Selection] | None = None
+) -> ComparisonSummary:
     """Use host-supplied catalog and grants on stable local storage."""
     try:
-        result = _compare(catalog, alias)
+        result = _compare(catalog, alias, pin)
     except _Refusal as error:
         code = str(error)
     except ReceiptError:
@@ -221,5 +239,9 @@ def comparison_summary(catalog: Path, alias: str) -> ComparisonSummary:
             coverage=result,
         )
 
+    return _refusal(code)
+
+
+def _refusal(code: str) -> ComparisonSummary:
     status, advice = _REFUSALS[code]
     return ComparisonSummary(status=status, code=code, next_step=advice)

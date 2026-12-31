@@ -5,6 +5,9 @@ from shutil import copytree
 from subprocess import run
 
 import pytest
+from jsonschema import Draft202012Validator
+
+from kinelab.summary import ComparisonSummary
 
 DEMO = Path(__file__).parents[2] / "examples" / "verified-run"
 
@@ -54,6 +57,11 @@ def test_summary_text_matches_json(tmp_path, name, status, code, exit_code):
         return result.stdout
 
     result = json.loads(call("--json"))
+    schema = ComparisonSummary.model_json_schema(mode="serialization")
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    validator.validate(result)
+    assert not validator.is_valid({**result, "source_path": "hidden"})
     assert result["schema"] == "comparison-summary-v1"
     assert (result["status"], result["code"]) == (status, code)
     text = call()
