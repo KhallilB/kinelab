@@ -49,3 +49,6 @@ recording = [
 parquet = [
     "duckdb==1.5.6",
 ]
+analysis = [
+    "scipy>=1.15,<2",
+]

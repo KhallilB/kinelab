@@ -1,0 +1,45 @@
+{
+  "project": "robot",
+  "revision": "demo-v1",
+  "participants": [
+    "arm"
+  ],
+  "sources": [
+    {
+      "id": "measurements",
+      "sha256": "3cdfd10a22c9f79794749f5702072b509339a107c4129f24b2ba84c2fb052151",
+      "purposes": [
+        "import"
+      ],
+      "participants": [
+        "arm"
+      ],
+      "split": "demo",
+      "parents": []
+    },
+    {
+      "id": "profile",
+      "sha256": "eccca3e090ce096207b4ac32afe9828ddeda8854d86a527e03bd762909741951",
+      "purposes": [
+        "import"
+      ],
+      "participants": [
+        "arm"
+      ],
+      "split": "demo",
+      "parents": []
+    },
+    {
+      "id": "conflict",
+      "sha256": "55b24285418ca8deaf72ebe41983addbbae084d9f2118187230b59b21efb57e2",
+      "purposes": [
+        "import"
+      ],
+      "participants": [
+        "arm"
+      ],
+      "split": "demo",
+      "parents": []
+    }
+  ]
+}

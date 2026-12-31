@@ -1,0 +1,12 @@
+schema = "mapping-v1"
+source_unit = "cm"
+target_unit = "m"
+conversion = "cm_to_m"
+timebase = {numerator = 1, denominator = 1000}
+
+[columns]
+interval_id = "cycle"
+metric_id = "channel"
+tick = "milliseconds"
+value = "reading"
+unit = "scale"

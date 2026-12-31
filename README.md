@@ -171,6 +171,9 @@ Compare the two question IDs and blockers with the page. The host chose
 `stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
 This tells you which check is available. It cannot explain a motion defect.
 
+To test discovery and removal without touching your client settings,
+try the [temporary Inspector check](examples/trial-client.md).
+
 Each command starts a fresh connection. In one session, `get_review`
 keeps the same sample and revision even after a newer run. Reconnect
 for a new review or changed grants. If access disappears, stop using
@@ -179,6 +182,8 @@ the same selection. The `review_moment` prompt offers guidance only.
 Treat question labels as data. This server cannot change files or access.
 
 ## Preview two exports
+
+To compare measurements without writing code, try the [two travel exports](examples/exports/README.md).
 
 Run the synthetic cases from the checkout. They compare three stride
 measurements recorded at different frame rates. Removing the same row
@@ -556,6 +561,24 @@ If sandbox-exec is absent or the profile fails, you get
 `isolation_unavailable`. Check the macOS runtime before retrying.
 There's no unrestricted fallback.
 
+## Check for a loss across recordings
+
+Run `uv run --locked --extra analysis python examples/paired_loss.py`.
+Five synthetic windows come from three independent recordings. Error rose by
+4 m on average, beyond the example's 1 m allowance. Greater reach can't
+cancel that loss. The result is blocked.
+
+Supply the groups, planned metrics, preferred directions, tolerances, minimum
+support and seed in advance. The caller must verify independence. Kinelab
+averages candidate minus baseline within each group and weights groups equally.
+A loss must strictly exceed the allowance to count. The check uses exact
+differences of the supplied floating-point values before rounding for display.
+
+The optional analysis package uses SciPy to resample group means with a fixed
+seed. The 95% percentile interval describes uncertainty. It doesn't decide
+the result or test significance. Too few groups yield insufficient support.
+Missing pairs stop the check.
+
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. Separate read-only MCP servers
@@ -569,6 +592,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
+| Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
