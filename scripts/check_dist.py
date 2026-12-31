@@ -18,6 +18,7 @@ MODULES = {
     "kinelab/compare_preview.py",
     "kinelab/csv_input.py",
     "kinelab/event_list.py",
+    "kinelab/execution.py",
     "kinelab/feedback.py",
     "kinelab/ingest.py",
     "kinelab/hypothesis.py",
