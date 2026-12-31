@@ -9,6 +9,7 @@ from pathlib import Path
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
+from .review_return import PendingReturn
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -24,12 +25,18 @@ async def serve(
     measurements: MeasurementReview | None = None,
     job: JobReview | None = None,
     resume: Resume | None = None,
+    pending: PendingReturn | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
-    await _serve(connection, job=job)
+    await _serve(connection, job=job, pending=pending)
 
 
-async def _serve(connection: ReviewConnection, *, job: JobReview | None = None) -> None:
+async def _serve(
+    connection: ReviewConnection,
+    *,
+    job: JobReview | None = None,
+    pending: PendingReturn | None = None,
+) -> None:
     try:
         from mcp import MCPError, stdio_server, types
         from mcp.server import Server
@@ -79,6 +86,13 @@ async def _serve(connection: ReviewConnection, *, job: JobReview | None = None) 
         reply_fields,
     )
     reply.input_schema["required"] = list(reply_fields)
+    moment = tool(
+        "cite_moment",
+        "Cite the approved event at two source times in seconds. Missing measurements are unknown. "
+        "Only the reviewer can open the later frame.",
+        {"turn_ref": {"type": "string"}},
+    )
+    moment.input_schema["required"] = ["turn_ref"]
     resource = types.Resource(name="Current review", uri=URI, mime_type="application/json")
     prompt = types.Prompt(name="review_moment", arguments=[])
 
@@ -92,6 +106,12 @@ async def _serve(connection: ReviewConnection, *, job: JobReview | None = None) 
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if (
+                pending
+                and pending.cite(connection, connection.get_review().get("turn_ref"))["status"]
+                == "ready"
+            ):
+                tools.append(moment)
             if can_read_job(connection, job):
                 tools.append(status)
             if connection.can_inspect():
@@ -103,6 +123,8 @@ async def _serve(connection: ReviewConnection, *, job: JobReview | None = None) 
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = connection.get_review()
+        elif params.name == moment.name and pending and args.keys() == {"turn_ref"}:
+            result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
             result = job_status(connection, job)
         elif params.name == inspect.name and args.keys() == check_fields.keys():
