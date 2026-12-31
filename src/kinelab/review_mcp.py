@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 
+from .action_tools import ActionSession, ApprovedAction
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
@@ -26,6 +27,7 @@ async def serve(
     *,
     measurements: MeasurementReview | None = None,
     job: JobReview | None = None,
+    action: ApprovedAction | None = None,
     resume: Resume | None = None,
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
@@ -33,7 +35,12 @@ async def serve(
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
     await _serve(
-        connection, job=job, incidents=incidents, inspection=inspection, pending=pending
+        connection,
+        job=job,
+        action=action,
+        incidents=incidents,
+        inspection=inspection,
+        pending=pending,
     )
 
 
@@ -41,6 +48,7 @@ async def _serve(
     connection: ReviewConnection,
     *,
     job: JobReview | None = None,
+    action: ApprovedAction | None = None,
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
     pending: PendingReturn | None = None,
@@ -59,6 +67,42 @@ async def _serve(
             input_schema=schema,
             annotations=types.ToolAnnotations(read_only_hint=True, open_world_hint=False),
         )
+
+    actions = ActionSession(connection, action) if action else None
+    action_tools = {}
+    if actions:
+        fields = {"turn_ref": {"type": "string"}, "request_ref": {"type": "string"}}
+        for name, description, handler in (
+            (
+                "preview_action",
+                "Preview the fixed synthetic evaluation before asking the operator for approval.",
+                actions.preview,
+            ),
+            (
+                "submit_action",
+                "Submit the previewed evaluation only after separate operator approval. Retry with the same reference.",
+                actions.submit,
+            ),
+            (
+                "action_status",
+                "Read the original evaluation status without submitting work.",
+                actions.status,
+            ),
+        ):
+            item = tool(
+                name,
+                description,
+                {"turn_ref": fields["turn_ref"]} if name == "preview_action" else fields,
+            )
+            item.input_schema["required"] = list(item.input_schema["properties"])
+            if name == "submit_action":
+                item.annotations = types.ToolAnnotations(
+                    read_only_hint=False,
+                    destructive_hint=False,
+                    idempotent_hint=True,
+                    open_world_hint=False,
+                )
+            action_tools[name] = (item, handler)
 
     overview = tool("overview", "List permitted questions without opening one.", FILTERS)
     status = tool(
@@ -133,6 +177,8 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if actions and actions.available():
+                tools.extend(item for item, _ in action_tools.values())
             if permitted(connection, incidents):
                 tools.append(incident)
                 if inspection:
@@ -147,6 +193,14 @@ async def _serve(
                 tools.append(status)
             if connection.can_inspect():
                 tools.extend((inspect, reply))
+                if check_id := connection.support_id():
+                    support = tool(
+                        "inspect_support",
+                        "Count independent recordings for this measurement, grouping repeated trials.",
+                        check_fields | {"check_id": {"type": "string", "enum": [check_id]}},
+                    )
+                    support.input_schema["required"] = list(check_fields)
+                    tools.append(support)
         return types.ListToolsResult(tools=tools)
 
     async def call_tool(ctx, params):
@@ -154,6 +208,10 @@ async def _serve(
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = connection.get_review()
+        elif params.name in action_tools:
+            item, handler = action_tools[params.name]
+            if args.keys() == item.input_schema["properties"].keys():
+                result = handler(**args)
         elif (
             params.name == incident.name
             and incidents
@@ -172,6 +230,8 @@ async def _serve(
             result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
             result = job_status(connection, job)
+        elif params.name == "inspect_support" and args.keys() == check_fields.keys():
+            result = connection.inspect_support(**args)
         elif params.name == inspect.name and args.keys() == check_fields.keys():
             result = connection.inspect_check(**args)
         elif params.name == reply.name and args.keys() == reply_fields.keys():

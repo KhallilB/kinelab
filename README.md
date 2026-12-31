@@ -160,6 +160,29 @@ are shared. The host binds one interval and one offset. A blocked
 measurement returns an error with structured guidance and no direction.
 Close the session on an unavailable check or a stale input.
 
+### Count independent recordings in chat
+
+Ask “How many recordings support that change?” Use the grouped timing
+example for the whole conversation. Start one temporary stdio session.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_support.py" --serve
+```
+
+1. Call `get_review` and keep its `turn_ref` for this session.
+2. Call `inspect_check` for `coverage`, then for `arrival`. Arrival fell
+   from 3 to 2 minutes at the selected stop. Higher is better here.
+3. Call `inspect_support` with the same turn and `check_id` set to
+   `arrival`. Three paired windows represent two independent recordings.
+   Two windows came from the same recording.
+4. Ask for a next check with `prepare_reply`. Verify the project’s
+   recording assignments against the original trials before drawing a
+   conclusion. A count alone cannot establish significance or cause.
+
+For the terminal result, run `uv run --locked python examples/review_support.py`.
+If access or either run changes, the count is unknown. Reopen with a
+current approval for both runs. Never record an unknown count as zero.
+
 ### Check a suggested explanation
 
 Ask “Did this change come from the recording?” A timing difference alone
@@ -402,6 +425,30 @@ the measurement is accurate.
 For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
+
+## Check a table value
+
+The synthetic draft reports 4 mm of drift. Compare it with the saved result
+before quoting it. Keep each proposed decimal as a string to preserve its
+precision. Use a receipt digest from a separate trusted source.
+
+```sh
+uv run --locked python - <<'PY'
+from pathlib import Path
+from kinelab.citations import ClaimManifest, check_claims
+
+draft = ClaimManifest.model_validate_json(Path("examples/claims.json").read_bytes())
+result = check_claims(
+    draft, Path("examples/verified-run"), approved_project="movement",
+    receipt_sha256="4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864",
+)
+print(result)
+PY
+```
+
+Expect `claim_mismatch` at `table.1`. The run recorded 3 mm. Review the
+source, correct the draft and check again. Nothing was edited or published.
+A match checks the quoted value. It cannot establish a cause.
 
 ## Choose a review question
 
@@ -669,6 +716,22 @@ Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
 
+## Reopen a blind sequence
+
+Run `uv run --locked python examples/blind_trials.py` to create and reopen
+a temporary study. You see six trials for one rater. Each trial has three
+random tokens. A new demonstration creates fresh tokens.
+
+The example simulates approval and receipt checks. In your host, authenticate
+the rater, verify both runs and pass their IDs and an independently approved
+protocol digest to `assign_trials`. Retain the private store and protocol.
+Give the client only `trials_for` that rater. Keep the seed, filenames,
+source labels and answer key on the server.
+
+The two raters see opposite sides for each source. Each sees the candidate
+on the left three times. Repeated frames count against the reuse cap and
+add no trials. This example collects no responses.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -682,6 +745,37 @@ requests a small CPU job with one motion input and a measurement as output.
 No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
+
+### Ask for one approved measurement in chat
+
+Use a tools-only client with no shell or file access to the operator's
+directory. From the checkout, create a new synthetic request.
+
+```sh
+uv run --locked --extra mcp python examples/approved_action.py sample-count --init
+```
+
+Run the same command with `--serve` in place of `--init` as a temporary
+stdio server. Ask “What will this count, what will it save and how can
+I stop it?” The client uses `get_review` then `preview_action`. Compare
+the request reference with the operator's preview. Saying yes in chat
+leaves the request unsent.
+
+The operator can approve that reference for five minutes in another
+terminal. Replace `REF` with the exact reference after checking the effect.
+
+```sh
+uv run --locked --extra mcp python examples/approved_action.py sample-count --approve REF
+```
+
+Ask the client to submit the preview once. If the reply is lost, ask
+for `action_status` using the same reference. A retry of `submit_action`
+returns the same completed count. Withholding approval prevents a launch.
+A running count may finish. Close the connection to stop the server.
+
+The example fixes the caller and counts bytes. Your host must authenticate
+the caller, protect the operator directory and supply the approval check.
+Leave these tools disabled on a read-only connection.
 
 ### Check a job after a lost reply
 
@@ -959,6 +1053,26 @@ approved participants. Keep the original file and verify its receipt.
 Apply the quality and eligibility checks before training. An unsupported
 host stops with `isolation_unavailable`.
 
+## Resume a synthetic fit
+
+Run `uv run --locked python examples/training_resume.py`. The example
+fits a line to a growing series on the CPU. It saves the first step,
+opens that checkpoint and resumes at step two. You should see three
+losses and `"matched": true`. The final checkpoint matches the one from
+an uninterrupted run. Both temporary directories disappear on exit.
+
+For each run, give `train_step` a dedicated local POSIX directory and
+retain the last returned reference separately. Keep the directory and
+its attempt markers together. Bind the approved recipe to your trainer,
+data providers and CPU slot. The host must keep permissions and inputs
+stable during each operation. Use `inspect_checkpoint` for a read-only
+check of the saved state and its parents.
+
+A changed source, split, mask or model needs a new approved run. Keep
+the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
+check whether the trainer ran and account for the cost before starting
+a new run. Retrying that step will stop at the saved attempt marker.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1015,17 +1129,21 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
+| Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
+| Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
@@ -1044,6 +1162,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
+| Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
