@@ -15,6 +15,8 @@ the stop. They still inspect the movement in their own animation viewer.
 - [Check test coverage](examples/locomotion-demo/). Compare each run with
   the plan. See how many intervals are missing or extra and whether the
   recorded test group, dataset or scoring tool changed.
+- [Compare saved runs](#compare-saved-runs). Check two receipts and their
+  files before sharing coverage counts.
 - [Open a sample report](examples/locomotion-demo/#view-the-report).
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
@@ -57,6 +59,27 @@ also match the plan.
 
 The command compares the values in three TOML files. Verify the source
 data and scoring tool before comparing scores.
+
+## Compare saved runs
+
+From the repository root, try the trusted sample catalog on stable local
+storage. It names both receipts and records the expected digest of each.
+
+```sh
+uv run --locked kinelab summary stop --catalog examples/verified-run/comparisons.toml
+```
+
+Both runs cover the planned stop. Inspect the movement separately to judge
+quality. These synthetic records illustrate the checks without running a model.
+
+Replace `stop` with `partial`. The candidate lists a turn instead of the
+stop, so you get one missing interval and one extra. Check the candidate
+against the original plan. Try `stale` to see what happens when a receipt
+differs from the catalog. Recover the approved receipt before trying again.
+
+Add `--json` for the decision, reason and next step. The summary omits
+file paths and source IDs. A match exits with 0. A blocked or stale
+comparison exits with 1. Missing, invalid or denied input exits with 2.
 
 ## Verify a saved result
 
