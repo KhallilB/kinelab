@@ -58,6 +58,7 @@ MODULES = {
     "kinelab/review_page.py",
     "kinelab/summary.py",
     "kinelab/tracking.py",
+    "kinelab/training_run.py",
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
     "kinelab/workspace_view.py",
