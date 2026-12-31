@@ -46,3 +46,6 @@ mcp = [
 recording = [
     "rerun-sdk==0.47.0",
 ]
+parquet = [
+    "duckdb==1.5.6",
+]
