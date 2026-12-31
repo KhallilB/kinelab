@@ -171,6 +171,9 @@ Compare the two question IDs and blockers with the page. The host chose
 `stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
 This tells you which check is available. It cannot explain a motion defect.
 
+To test discovery and removal without touching your client settings,
+try the [temporary Inspector check](examples/trial-client.md).
+
 Each command starts a fresh connection. In one session, `get_review`
 keeps the same sample and revision even after a newer run. Reconnect
 for a new review or changed grants. If access disappears, stop using
@@ -379,6 +382,30 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+### Run the temporary sample
+
+On a local POSIX host with `/usr/bin/wc`, use the explicit flag to
+approve one byte count on the built-in sample. On shared hosts, run
+the command through the host CPU queue.
+
+```sh
+uv run --locked python examples/preview.py --run-sample
+```
+
+Expect 17 bytes and `verified`. The example reopens the receipt and checks
+the files before the temporary project disappears. It accepts no custom
+inputs. This checks execution and storage only.
+
+For a host integration, supply a trusted registry, a current approval
+lookup for the exact plan and a dedicated store. Use `capture` to identify
+inputs. Keep the local project root stable and have every writer honor the
+same directory lock. The byte counter runs with an empty environment in
+a new directory. It requires a trusted executable.
+
+If you see `writer_busy`, wait for the current writer. On
+`publication_unconfirmed`, inspect the store and verify the run before
+trying again. A repeat can create a new run.
+
 ## Find a motion error without a viewer
 
 From the checkout, print the synthetic handoff with a screen reader or
@@ -426,6 +453,29 @@ whole series in view. Read the sample text for the current value.
 The viewer is optional. Use the plain text example above without it.
 A host must authorize diagnostic access before loading and again before
 saving. Use a trusted local folder. Existing recordings stay unchanged.
+
+## Find a layer reset
+
+Open the loop question and compare the observed frames with the planned clocks.
+
+```sh
+uv run --locked kinelab workspace examples/workspaces/layers.toml --json
+uv run --locked python examples/compare_layers.py
+uv run --locked python examples/compare_layers.py --json
+```
+
+Two facings at six ticks per second need 24 samples over two seconds.
+The short exports each miss 12 samples. In the full control, the front
+layer loops after one second while the back layer takes two seconds.
+
+The reset example covers every sample. At tick 6 on the left, the back
+layer should show frame 2. The candidate shows frame 0. Check both
+exports against the plan because they can share the same timing error.
+The result describes frame timing only.
+
+For trimmed recordings, `map_pose` adds the lead-in before matching
+an exact source tick. Intermediate samples have no corresponding tick.
+Clock alignment alone cannot prove that a source observation exists.
 
 ## Check a required event in Python
 
@@ -507,6 +557,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
@@ -520,6 +571,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 

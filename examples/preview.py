@@ -1,19 +1,28 @@
 """Print the plan for a synthetic experiment using temporary sample inputs."""
 
+import argparse
 import json
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from kinelab.admission import Policy, Source
+from kinelab.execution import execute_sample
 from kinelab.preview import ExperimentPreview
 from kinelab.projects import Selection, resolve_project
+from kinelab.publication import open_receipt
+from kinelab.receipt import resolve_receipt
 from kinelab.snapshot import capture
 
 MOTION_SHA256 = "e4094b4cdfabb8786d8c9a555d9ca85bbecd8e003f4b27b5868496d56bf2cd4c"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument(
+        "--run-sample", action="store_true", help="Measure the temporary sample"
+    )
+    args = parser.parse_args()
     with TemporaryDirectory(prefix="kinelab-preview-") as directory:
         registry = Path(directory) / "projects.toml"
         registry.write_text(
@@ -45,7 +54,21 @@ capabilities = ["coverage"]
             lambda selection: policy,
             lambda selection, name: capture(selection.root, name).sha256,
         )
-        print(json.dumps(asdict(service.preview()), sort_keys=True))
+        plan = service.preview()
+        if not args.run_sample:
+            print(json.dumps(asdict(plan), sort_keys=True))
+            return
+
+        root = select().root
+        store = root / "receipts"
+        store.mkdir()
+        run = execute_sample(
+            service, plan, is_approved=lambda key: key == plan.fingerprint, store=store
+        )
+        receipt = open_receipt(store, run, approved_project="synthetic")
+        resolve_receipt(receipt, root, approved_project="synthetic")
+        count = int((root / receipt.outputs[0].path).read_bytes())
+        print(json.dumps({"bytes": count, "status": "verified"}))
 
 
 if __name__ == "__main__":
