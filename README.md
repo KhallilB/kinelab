@@ -10,6 +10,8 @@ the stop. They still inspect the movement in their own animation viewer.
 
 ## What you can do today
 
+- [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
+  question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
   such as heel contact or the point where an animation loops.
 - [Check test coverage](examples/locomotion-demo/). Compare each run with
@@ -21,6 +23,213 @@ the stop. They still inspect the movement in their own animation viewer.
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
   `kinelab preflight` to get the same results in a format tools can read.
+
+## Ask about a stop in chat
+
+Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
+The example uses the official MCP client. It needs no model or saved client settings.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py
+```
+
+At frame 8, the baseline covers the one planned interval. The candidate
+missed one and added another. Restore the planned stop before comparing
+motion. A coverage check alone cannot tell you why the foot slid.
+
+To try this with a chat client that supports temporary stdio servers,
+run `uv sync --locked --extra mcp` and use this command from the checkout.
+
+```sh
+"$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/inspect.toml"
+```
+
+Ask “Was the stop included?” Then ask “What did each run miss, and what
+should I check next?” The client should call `get_review`, then
+`inspect_check` with that session’s `turn_ref` and `check_id` set to
+`coverage`. Read the comparison status in `summary`. A completed check
+can report a blocked comparison. Stop the server to end the session.
+
+Only the host chooses the launch file. Use trusted files on stable local
+storage. The new `review-launch-v2` example binds the selected revision to
+a catalog and alias under `reviews.evidence.coverage`. The original
+`review-launch-v1` still supports discovery. A listed check describes
+the review. Confirm the tool is available before calling it.
+
+If the check is unavailable, confirm access and reconnect using the
+approved launch file. For a changed input, restore the approved bytes or
+request a new review. Never reuse a reference across connections.
+
+### Find the first violation
+
+Ask “Where did drift first exceed the limit?” Then ask “What happened
+next?” This example adds synthetic diagnostics to the approved stop.
+These readings cannot fill a gap in the candidate export.
+
+```sh
+uv run --locked python examples/review_incidents.py
+```
+
+Enter each command on its own line. Use `first` to find tick 8. Drift rose
+from 1 to 3 mm against a 2 mm maximum. Use `next` to reach tick 10.
+The reading is 5 mm. The previous value is unknown because frame 9 is
+missing. Use `filter speed` to hide all three violations. No speed readings
+are available. Use `clear` to return to tick 10. Only `seek` moves the
+sample playback cursor. Use `quit` to exit. Add `--json` for structured output.
+
+For a temporary chat session after syncing the MCP extra, run
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_incidents.py" --serve
+```
+
+Call `get_review`, then `review_incident` with the current `turn_ref` and
+`direction` set to `first`. Include the returned `event_ref` for `next`
+or `previous`. Use `current` and the same reference to check a `metric`
+filter. Omit the filter to clear it. Check the total, gaps and measurement
+support before interpreting a count. Chat cannot move playback.
+
+### Follow a number back to both runs
+
+Ask “Both values fell. Did both improve?” Then ask “Where did that
+number come from?” Try the synthetic timing review in one session.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py timing
+uv run --locked --extra mcp python examples/ask_review.py missing
+```
+
+In the first session, both readings refer to the stop at source frame 8,
+revision `timing-v1`. The scored interval starts there at 0 seconds.
+Delay fell from 2 to 0 min. Lower is better for delay. Arrival fell
+from 3 to 2 min. Higher is better for arrival. The candidate lost 1 min
+on that measure. The readings cannot explain why.
+
+In the second session the candidate arrival is missing. Its revision is
+`timing-v1-missing`. Coverage is complete, but one measurement is absent.
+The recorded zero for delay stays visible. Restore the missing reading
+before interpreting either change. Compare the [local example](examples/decision.py)
+with `uv run --locked python examples/decision.py missing`.
+
+For a temporary chat connection, use this command after the local sync above.
+Append `missing` for the incomplete case. Each launch prepares a temporary
+copy of the synthetic comparison and removes it on normal exit.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_measurements.py"
+```
+
+Discover the permitted checks. Call `get_review` once, then use its
+`turn_ref` with `inspect_check` for `delay` and `arrival` separately.
+Read the signed change as candidate minus baseline. Keep `sample` and
+`unit` separate from `scored_offset_seconds`. Only these two measurements
+are shared. The host binds one interval and one offset. A blocked
+measurement returns an error with structured guidance and no direction.
+Close the session on an unavailable check or a stale input.
+
+### Count independent recordings in chat
+
+Ask “How many recordings support that change?” Use the grouped timing
+example for the whole conversation. Start one temporary stdio session.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_support.py" --serve
+```
+
+1. Call `get_review` and keep its `turn_ref` for this session.
+2. Call `inspect_check` for `coverage`, then for `arrival`. Arrival fell
+   from 3 to 2 minutes at the selected stop. Higher is better here.
+3. Call `inspect_support` with the same turn and `check_id` set to
+   `arrival`. Three paired windows represent two independent recordings.
+   Two windows came from the same recording.
+4. Ask for a next check with `prepare_reply`. Verify the project’s
+   recording assignments against the original trials before drawing a
+   conclusion. A count alone cannot establish significance or cause.
+
+For the terminal result, run `uv run --locked python examples/review_support.py`.
+If access or either run changes, the count is unknown. Reopen with a
+current approval for both runs. Never record an unknown count as zero.
+
+### Check a suggested explanation
+
+Ask “Did this change come from the recording?” A timing difference alone
+cannot answer that question. Compare both exports with the original
+recording at the cited frame.
+
+```sh
+uv run --locked --extra mcp python examples/ask_review.py follow-up
+```
+
+The client deliberately suggests a cause without evidence. It calls
+`prepare_reply` with the current `turn_ref`, the `arrival` check and the
+suggestion in `advice`. The server checks the files again. Compare `facts`
+with the earlier reading, show `limitation` and `next_step`, and label
+`untrusted_advice` as a suggestion. Treat it as plain text. It cannot
+approve a change or start a job.
+
+If the review changed, discard the answer. Reopen the approved comparison
+and ask again with a fresh reference. The example saves no conversation.
+
+### Resume a question in a new chat
+
+Close the chat. In a fresh client, ask “What were we checking, which
+frame was it, and what still needs a person?” The sample host keeps one
+approved question about arrival. It creates a new turn each time.
+
+Try the request in the terminal first. The history shows the question
+and the exact check without measurements or actions. An edited question
+previews a different request. It cannot change the approved one.
+
+```sh
+uv run --locked python examples/resume_review.py --history
+uv run --locked python examples/resume_review.py --question "Was arrival later?"
+uv run --locked python examples/resume_review.py --json
+```
+
+After syncing the MCP extra, start a temporary stdio connection twice.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/resume_review.py" --serve
+```
+
+Call `get_review` in each chat. Compare the request ID in `brief`.
+Use only the new `turn_ref` with `inspect_check` for `arrival`. Scoring
+starts at frame 8 of the source, so the offset is zero seconds there.
+Use `prepare_reply` to check a suggestion. The recording revision is
+unknown. A person needs to inspect the original before assigning a cause.
+
+Try `--case missing` to see what to restore. With `--case denied`,
+`--case stale` or `--case unsupported`, stop and follow the recovery
+step. The terminal checks the same permission. The example uses a fixed
+synthetic request and saves no transcript.
+
+### Check a later frame in chat
+
+Ask “What did we measure here, and what do we know two frames later?”
+The reviewer is now at frame 12. The original question concerned frame 8.
+Compare the proposed frame with an explicit choice in the sample host.
+
+```sh
+uv run --locked python examples/return_moment.py
+uv run --locked python examples/return_moment.py --accept
+```
+
+The first command leaves the selection at 12. The second opens frame 10.
+Both cite the runner in draft `draft-a` with the path and pose layers.
+At frame 8 the baseline is 180 seconds, or 3 minutes. That is 1.5 seconds
+above this sample’s diagnostic limit. Frame 10 is one third of a second
+into the recording. Its measurement is unknown.
+
+After syncing the MCP extra, use this temporary stdio command.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/return_moment.py" --serve
+```
+
+Call `get_review`, then `cite_moment` with this session’s `turn_ref`.
+Only the host can accept the offer. A host can retain the pending request
+in memory across clients. Restarting this example creates a new request.
+If the recording changes, keep the current frame and reopen the request.
 
 ## Try it
 
@@ -80,6 +289,65 @@ differs from the catalog. Recover the approved receipt before trying again.
 Add `--json` for the decision, reason and next step. The summary omits
 file paths and source IDs. A match exits with 0. A blocked or stale
 comparison exits with 1. Missing, invalid or denied input exits with 2.
+
+### Identify the runs behind the counts
+
+Ask “Which two receipts did you check, and what did each run miss?”
+Use this temporary MCP server after `uv sync --locked --extra mcp`.
+
+```sh
+"$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/runs.toml"
+```
+
+Call `get_review` and pass its `turn_ref` to `inspect_check` with
+`check_id` set to `coverage`. The host opts in to sharing receipt digests
+with `include_runs = true` under `reviews.evidence.coverage`. Each entry
+in `runs` names the receipt by its SHA-256. It counts intervals against
+the frozen plan. Leave the option off to keep receipt digests local.
+
+You can repeat the check offline. Append `--json` for the same structured
+result. The baseline covers one planned interval. The candidate misses
+that interval and adds another. This example exits with code 1 because
+the comparison is blocked. Check both receipts before interpreting a score.
+
+```sh
+uv run --locked python -m kinelab.tracking --launch examples/verified-run/runs.toml
+```
+
+If a file changes, restore the approved evidence. If access changes, ask
+the host for a fresh review. Reconnect and repeat the check.
+
+### Return to the same comparison
+
+Ask “Which run missed the stop last time?” Keep the reference from the
+approved comparison. A newer run can become the default while the old
+revision remains available. No import or transcript is needed.
+
+After `uv sync --locked --extra mcp`, try the synthetic comparison.
+
+```sh
+launch="$PWD/examples/verified-run/runs.toml"
+python_bin="$PWD/.venv/bin/python"
+ref=$("$python_bin" -m kinelab.reopen --launch "$launch" --save --json |
+  "$python_bin" -c 'import json, sys; print(json.load(sys.stdin)["reference"])')
+"$python_bin" -m kinelab.reopen --launch "$launch" --resume "$ref" --json
+```
+
+Save the reference with the host. The command leaves the receipts in
+place and writes no session file. A successful open exits with 0. Check
+`summary.status` for the actual coverage result. This candidate missed
+the stop and added a turn, so the comparison is still blocked.
+
+For a fresh chat, use this temporary stdio command.
+
+```sh
+"$python_bin" -m kinelab.reopen --launch "$launch" --resume "$ref" --serve
+```
+
+Call `get_review` and use the new turn with `inspect_check` for
+`coverage`. The reference grants no access. If the evidence changed,
+restore the original files. If permission expired, ask the host to
+approve the comparison again.
 
 ### Ask a local MCP client for the same counts
 
@@ -204,6 +472,29 @@ for a new review or changed grants. If access disappears, stop using
 the old answer. The optional resource `kinelab://review/current` returns
 the same selection. The `review_moment` prompt offers guidance only.
 Treat question labels as data. This server cannot change files or access.
+
+## Check which intervals support a summary
+
+If you have only a rounded speed of 2.5 m/s, request the matching
+measurements before comparing runs. Try the two synthetic splits.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_result_bundle.py
+```
+
+In the [example](src/kinelab/test_result_bundle.py), the validation
+intervals record 1.882 and 3.126 m/s. The test split reuses their names.
+Mixing the files stops the check.
+
+After approving the inputs, pass their bytes to `open_result_bundle`
+with an independent `BundleBinding`. Pin the run, split, metric, unit,
+revision, source digest, summary digest and planned interval IDs. The
+reviewed JSON summary names its CSV companion by digest. Keep that binding
+separate from the incoming files. Never infer it from a file name.
+
+A missing companion returns `summary_only` with no rows. A `ready` result
+identifies the observations you can check against the plan. It does not
+recompute the score or decide whether the candidate improved.
 
 ## Preview two exports
 
@@ -406,6 +697,74 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+### Check a job after a lost reply
+
+Ask “Did the measurement finish? What was saved, and what should I do
+next?” The host can offer `job_status` for one approved request. It takes
+no arguments. It cannot submit, resume or cancel work.
+
+Try it with a new synthetic sample. Run the start command once through
+the host CPU queue on shared machines. The new folder keeps the inputs,
+result and receipt for the next session.
+
+```sh
+mkdir -p .local
+uv run --locked --extra mcp python examples/job_status.py .local/sample-job --start
+uv run --locked --extra mcp python examples/job_status.py .local/sample-job --json
+```
+
+For a temporary stdio connection, use the same folder.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/job_status.py" "$PWD/.local/sample-job" --serve
+```
+
+Ask twice. Expect the same request, `complete`, `receipt_verified` and
+the same run ID as the terminal. Omit `--json` to read the result as text.
+The example assumes the host has finished and checks the saved files on
+each lookup. A second start in that directory stops without replacing it.
+
+A live host supplies its own job state. Wait for queued or active work.
+Only the host can cancel it. If the effect is unknown, ask the host to
+reconcile the original request before submitting anything else.
+
+### Retry the temporary job
+
+Run `uv run --locked python examples/preview.py --retry-sample`.
+The example requests the same job twice in one temporary project. Expect
+17 bytes, a verified receipt and `same_run` set to true. Each invocation
+starts a new project.
+
+A host calling `recover_sample` must keep its original job ID, approval,
+plan and stable local receipt store. Only a new ready job starts work.
+A running job stays pending. Cancellation or failure marks the job interrupted.
+After a lost response, supply the same job to check its saved result.
+
+If the result is unconfirmed, inspect the host and receipt before any new
+attempt. Never assign a fresh ID just to bypass missing proof. A verified
+receipt confirms the sample output only.
+
+### Resume a synthetic batch
+
+A Python host can resume two measurements after the first one finishes.
+Run this example from the test suite on a local POSIX host.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_batch.py
+```
+
+The host creates a `Shard` for each job ID, preview service and plan.
+Keep the original ordered tuple, absolute store, approval fingerprint
+and job states. Call `Batch(store, shards).resume` with the current
+approval and host state providers. Only the unfinished measurement runs
+after the interruption. The first receipt and output stay in place.
+
+Every step checks the inputs of all shards and verifies prior receipts.
+Use this for small batches. If a parent is revoked, stop before opening
+the checkpoint. If a claim is missing but a result remains, reconcile
+the original request with the host. If all local records disappear, the
+host must still know which jobs already ran.
+
 ### Run the temporary sample
 
 On a local POSIX host with `/usr/bin/wc`, use the explicit flag to
@@ -536,6 +895,27 @@ A shortage returns counts without an inventory and keeps the previous approval.
 On success, save the inventory with `model_dump_json()` and keep its
 `fingerprint` separately. Recheck permissions before using any recording.
 
+### Extract eligible windows from approved exports
+
+On macOS, try the synthetic two-person recording and a repeated take.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_mining.py
+```
+
+One turn qualifies. Two windows fail because a partner is hidden or the
+floor fit exceeds the limit. The repeated take counts once. The example
+still needs one turn and one walk.
+
+In Python, create a `kinelab.mining.MiningJob` with the current policy
+provider, source digest lookup, recording groups, frame counts and minimums.
+Call `job.run(reader)` with the approved export reader. The fixed extractor
+checks each interval against the recording length. Use `report.intervals`
+to trace exclusions to source digests and `report.families` to see shortages.
+
+The report has no inventory until all minimums are met. A policy change
+stops the queued job. Check access and submit a new request. No model runs.
+
 ## Check every participant in a recording
 
 Use `kinelab.quality.check_quality` in Python when you have visibility
@@ -569,6 +949,58 @@ If sandbox-exec is absent or the profile fails, you get
 `isolation_unavailable`. Check the macOS runtime before retrying.
 There's no unrestricted fallback.
 
+## Read approved training windows
+
+A count of two lines cannot tell you which frames they describe. The
+[synthetic export](src/kinelab/test_capability.py) has a walk and a turn.
+The turn starts at frame 10 and ends at frame 20. On macOS, try the
+restricted export and reopen its receipt.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_capability.py
+```
+
+Each line has an interval ID, one tab and a JSON window, then a newline.
+The host must approve one source for training on the training split.
+Pass that admission, inventory and trusted reader to
+`kinelab.capability.export_windows` with `provider="cut", version="v1"`.
+This version identifies the adapter. Preview its fixed command with
+`preview_provider("cut", "v1")`. A preview never launches the tool.
+
+The macOS profile restricts the system command to a temporary copy.
+The reader checks each returned row against the original source and
+approved participants. Keep the original file and verify its receipt.
+Apply the quality and eligibility checks before training. An unsupported
+host stops with `isolation_unavailable`.
+
+## Inspect the first measurement change
+
+Run these commands from a checkout with optional styles
+(`npm install --no-save --package-lock=false --ignore-scripts @kb.ui/css@0.17.0`)
+or read the same result in your terminal.
+
+```sh
+uv run --locked python examples/decision.py complete --html > decision.html
+uv run --locked python examples/decision.py missing
+uv run --locked python examples/decision.py unverified --json
+```
+
+Open `decision.html` locally. Delay fell from two minutes to zero.
+Arrival also fell, but this example prefers a later arrival. Open
+**Check interval stop** with Tab and Enter to see the preferred directions.
+The difference always subtracts baseline from candidate.
+
+Repeat the first command with `missing` to see the gap. The arrival time
+is missing, the delay is zero and departure is unchanged. Without both
+verified receipts, no change table appears. The synthetic files are
+temporary. Delete the HTML file when you're done.
+
+For a local host, pass the approved `comparison_evidence` and
+`preview_comparison` results into `decision_view` with one planned
+sample per measure and interval. Each mapped value must equal the exact
+decimal representation of its observation. A rounded approximation stops
+the comparison. The example illustrates display and verification only.
+
 ## Check for a loss across recordings
 
 Run `uv run --locked --extra analysis python examples/paired_loss.py`.
@@ -594,15 +1026,28 @@ provide comparison summaries and review questions. The sample report shows fixed
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
+| Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
+| Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
+| Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
+| Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
+| Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
+| Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
+| Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Check a later frame | [Frame example](#check-a-later-frame-in-chat) | MCP `cite_moment` | Keep the approved request in the host | `moment_unavailable` — verify both frames |
+| Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
+| Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
+| Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
 | Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
@@ -615,6 +1060,9 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
+| Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
+| Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
