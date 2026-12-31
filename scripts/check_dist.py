@@ -29,6 +29,7 @@ MODULES = {
     "kinelab/onboarding.py",
     "kinelab/isolation.py",
     "kinelab/pairing.py",
+    "kinelab/parquet.py",
     "kinelab/pool.py",
     "kinelab/preview.py",
     "kinelab/projects.py",

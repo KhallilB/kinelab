@@ -238,6 +238,27 @@ This example accepts just the sample CSV and its approved mapping. Use it on
 a trusted, single-user machine. The session holds the last saved selection.
 Press Ctrl+C to stop the server. The receipt remains in the local folder.
 
+### Reuse the profile for Parquet
+
+Run the example from the checkout with the optional DuckDB reader.
+
+```sh
+uv run --locked --extra parquet python examples/compare_formats.py
+```
+
+Both encodings of clip 001 give 3/4 metre at 1/20 second. The example
+creates its own synthetic file. A host must approve real inputs separately.
+Pass the profile, ordered local file bytes and independently approved
+digests to `kinelab.parquet.replay_parquet`. A missing or changed part
+stops the whole import. Review the inventory before retrying.
+
+Use text IDs, integer ticks and decimal or integer measurements. Text
+fields use the CSV rules. Nulls follow the same checks as empty cells.
+Convert absolute timestamps to ticks using a known clock and supply exact
+decimals instead of floating-point numbers. The reader accepts no URLs,
+directories or globs. It uses temporary local copies and holds the table
+in memory. Keep inputs small enough to fit.
+
 ## Save an imported observation
 
 With `kinelab` on your path, run this in an empty directory.
@@ -492,6 +513,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | [Local form](#correct-a-mapping-in-your-browser) or `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
+| Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
