@@ -337,6 +337,29 @@ the old answer. The optional resource `kinelab://review/current` returns
 the same selection. The `review_moment` prompt offers guidance only.
 Treat question labels as data. This server cannot change files or access.
 
+## Check which intervals support a summary
+
+If you have only a rounded speed of 2.5 m/s, request the matching
+measurements before comparing runs. Try the two synthetic splits.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_result_bundle.py
+```
+
+In the [example](src/kinelab/test_result_bundle.py), the validation
+intervals record 1.882 and 3.126 m/s. The test split reuses their names.
+Mixing the files stops the check.
+
+After approving the inputs, pass their bytes to `open_result_bundle`
+with an independent `BundleBinding`. Pin the run, split, metric, unit,
+revision, source digest, summary digest and planned interval IDs. The
+reviewed JSON summary names its CSV companion by digest. Keep that binding
+separate from the incoming files. Never infer it from a file name.
+
+A missing companion returns `summary_only` with no rows. A `ready` result
+identifies the observations you can check against the plan. It does not
+recompute the score or decide whether the candidate improved.
+
 ## Preview two exports
 
 To compare measurements without writing code, try the [two travel exports](examples/exports/README.md).
@@ -537,6 +560,37 @@ requests a small CPU job with one motion input and a measurement as output.
 No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
+
+### Check a job after a lost reply
+
+Ask “Did the measurement finish? What was saved, and what should I do
+next?” The host can offer `job_status` for one approved request. It takes
+no arguments. It cannot submit, resume or cancel work.
+
+Try it with a new synthetic sample. Run the start command once through
+the host CPU queue on shared machines. The new folder keeps the inputs,
+result and receipt for the next session.
+
+```sh
+mkdir -p .local
+uv run --locked --extra mcp python examples/job_status.py .local/sample-job --start
+uv run --locked --extra mcp python examples/job_status.py .local/sample-job --json
+```
+
+For a temporary stdio connection, use the same folder.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/job_status.py" "$PWD/.local/sample-job" --serve
+```
+
+Ask twice. Expect the same request, `complete`, `receipt_verified` and
+the same run ID as the terminal. Omit `--json` to read the result as text.
+The example assumes the host has finished and checks the saved files on
+each lookup. A second start in that directory stops without replacing it.
+
+A live host supplies its own job state. Wait for queued or active work.
+Only the host can cancel it. If the effect is unknown, ask the host to
+reconcile the original request before submitting anything else.
 
 ### Retry the temporary job
 
@@ -772,6 +826,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 |---|---|---|---|---|
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
+| Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
@@ -796,6 +851,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
 | Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |

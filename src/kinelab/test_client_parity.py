@@ -214,3 +214,24 @@ def test_resumed_unchanged_row_does_not_report_hidden_changes(scoped_review):
     assert facts["code"] == "unchanged"
     assert facts["next_step"] == "Review the planned intervals."
     assert scoped_review.prepare_reply(**args, advice="Check source.")["facts"] == facts
+
+
+def test_resuming_one_measurement_excludes_even_a_matching_job(scoped_review):
+    from unittest.mock import Mock
+
+    from kinelab.job_status import JobReview, can_read_job, job_status
+
+    job = JobReview(
+        scoped_review._path.read_bytes(),
+        Mock(),
+        Mock(fingerprint="approved"),
+        scoped_review._path.parent,
+        "same",
+        Mock(return_value=True),
+        Mock(),
+    )
+    job.service._selection.return_value = scoped_review._initial.binding
+    assert scoped_review.get_review()["status"] == "ready"
+    assert not can_read_job(scoped_review, job)
+    assert job_status(scoped_review, job)["status"] == "unavailable"
+    job.is_approved.assert_not_called()
