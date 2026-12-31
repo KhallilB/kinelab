@@ -117,3 +117,16 @@ def test_duplicate_measurement_uses_exact_time_and_both_text_ids():
     distinct = replay(profile, data + b"1,001,04,76,cm\n0001,1,04,77,cm\n0001,001,5,78,cm\n")
     assert len(distinct.rows) == 4
     assert distinct.rows[0].seconds == Fraction(1001, 7500)
+
+
+def test_replay_keeps_the_checked_profile_for_comparison_only():
+    table = replay()
+    profile = table.profile
+    assert profile.columns.value == "distance"
+    assert (profile.timebase.numerator, profile.timebase.denominator) == (1, 60)
+    assert (profile.source_unit, profile.target_unit, profile.conversion) == (
+        "cm",
+        "m",
+        "cm_to_m",
+    )
+    assert "distance" not in repr(table)

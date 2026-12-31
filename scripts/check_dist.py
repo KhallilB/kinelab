@@ -14,6 +14,7 @@ MODULES = {
     "kinelab/admission.py",
     "kinelab/authority.py",
     "kinelab/cli.py",
+    "kinelab/compare_preview.py",
     "kinelab/csv_input.py",
     "kinelab/feedback.py",
     "kinelab/ingest.py",

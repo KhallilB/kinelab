@@ -37,6 +37,7 @@ class MappedTable:
     mapping_sha256: str
     schema_sha256: str
     rows: tuple[Measurement, ...] = field(repr=False)
+    profile: "MappingProfile | None" = field(default=None, repr=False, compare=False)
 
 
 class _Columns(BaseModel, strict=True, frozen=True, extra="forbid"):
@@ -54,7 +55,7 @@ class _Columns(BaseModel, strict=True, frozen=True, extra="forbid"):
         return self
 
 
-class _Profile(BaseModel, strict=True, frozen=True, extra="forbid"):
+class MappingProfile(BaseModel, strict=True, frozen=True, extra="forbid"):
     version: Literal["mapping-v1"] = Field(alias="schema")
     source_unit: MetricUnit
     target_unit: MetricUnit
@@ -74,7 +75,7 @@ class _Profile(BaseModel, strict=True, frozen=True, extra="forbid"):
 _ID = TypeAdapter(Identifier)
 
 
-def _measurement(profile: _Profile, cells: dict[str, str], row: int) -> Measurement:
+def _measurement(profile: MappingProfile, cells: dict[str, str], row: int) -> Measurement:
     for name in ("interval_id", "metric_id"):
         try:
             _ID.validate_python(cells[name])
@@ -107,7 +108,7 @@ def replay_mapping(profile: bytes, approved_csv: bytes, *, expected_sha256: str)
     if digest != expected_sha256:
         raise MappingError("stale_mapping")
     try:
-        mapping = _Profile.model_validate(tomllib.loads(profile.decode("utf-8")))
+        mapping = MappingProfile.model_validate(tomllib.loads(profile.decode("utf-8")))
     except (ValueError, RecursionError):
         raise MappingError("invalid_mapping") from None
 
@@ -144,4 +145,6 @@ def replay_mapping(profile: bytes, approved_csv: bytes, *, expected_sha256: str)
     if not rows:
         raise MappingError("missing_record", row)
     schema = json.dumps(sorted(header), separators=(",", ":")).encode()
-    return MappedTable(digest, sha256(schema).hexdigest(), tuple(rows.values()))
+    return MappedTable(
+        digest, sha256(schema).hexdigest(), tuple(rows.values()), profile=mapping
+    )
