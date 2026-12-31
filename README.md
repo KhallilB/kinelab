@@ -125,6 +125,30 @@ For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
 
+## Check a table value
+
+The synthetic draft reports 4 mm of drift. Compare it with the saved result
+before quoting it. Keep each proposed decimal as a string to preserve its
+precision. Use a receipt digest from a separate trusted source.
+
+```sh
+uv run --locked python - <<'PY'
+from pathlib import Path
+from kinelab.citations import ClaimManifest, check_claims
+
+draft = ClaimManifest.model_validate_json(Path("examples/claims.json").read_bytes())
+result = check_claims(
+    draft, Path("examples/verified-run"), approved_project="movement",
+    receipt_sha256="4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864",
+)
+print(result)
+PY
+```
+
+Expect `claim_mismatch` at `table.1`. The run recorded 3 mm. Review the
+source, correct the draft and check again. Nothing was edited or published.
+A match checks the quoted value. It cannot establish a cause.
+
 ## Choose a review question
 
 [Open the offline review example](CONTRIBUTING.md#preview-review-questions)
@@ -575,6 +599,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
