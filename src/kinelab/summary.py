@@ -177,6 +177,7 @@ class ComparisonEvidence:
     summary: ComparisonSummary
     receipts: tuple[_RunReceipt, _RunReceipt] | None = None
     plan: Coverage | None = None
+    receipt_digests: tuple[str, str] | None = None
 
 
 def pin_comparison_evidence(
@@ -201,7 +202,7 @@ def pin_comparison_evidence(
 
 def _compare(
     catalog: Path, alias: str, pin: tuple[Snapshot, Selection] | None
-) -> tuple[Comparison, _RunReceipt, _RunReceipt, Coverage]:
+) -> tuple[Comparison, _RunReceipt, _RunReceipt, Coverage, tuple[str, str]]:
     entry, catalog_snapshot = _entry(catalog, alias)
     if pin and catalog_snapshot != pin[0]:
         raise _Refusal("catalog_changed")
@@ -233,7 +234,9 @@ def _compare(
         raise _Refusal("same_run")
     if baseline.plan.sha256 != candidate.plan.sha256:
         raise _Refusal("plan_mismatch")
-    return compare(plan, baseline_inventory, candidate_inventory), baseline, candidate, plan
+    result = compare(plan, baseline_inventory, candidate_inventory)
+    digests = baseline_snapshot.sha256, candidate_snapshot.sha256
+    return result, baseline, candidate, plan, digests
 
 
 def comparison_summary(
@@ -248,7 +251,7 @@ def comparison_evidence(
 ) -> ComparisonEvidence:
     """Keep verified local receipts out of public summary responses."""
     try:
-        result, baseline, candidate, plan = _compare(catalog, alias, pin)
+        result, baseline, candidate, plan, digests = _compare(catalog, alias, pin)
     except _Refusal as error:
         code = str(error)
     except ReceiptError:
@@ -274,7 +277,7 @@ def comparison_evidence(
                 coverage=result,
             )
 
-        return ComparisonEvidence(summary, (baseline, candidate), plan)
+        return ComparisonEvidence(summary, (baseline, candidate), plan, digests)
 
     return ComparisonEvidence(_refusal(code))
 
