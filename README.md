@@ -109,9 +109,23 @@ optional. Row 1 is the header. A quoted record spanning lines counts as
 one row. Correct the named field and get the revised file approved before
 retrying. A preview exits 0. A refusal exits 2.
 
+## Preview an experiment
+
+Run this example to see what a synthetic measurement would use and produce.
+
+```sh
+uv run --locked python examples/preview.py
+```
+
+The example creates temporary sample files and prints a JSON plan. It
+requests a small CPU job with one motion input and a measurement as output.
+No job starts. Discard the plan to cancel. Each new temporary project has
+its own fingerprint. A host must recheck the inputs and obtain approval
+for that exact plan before it can run anything.
+
 ## Which interface can I use?
 
-Add `--json` to each command for scripts. MCP tools are unavailable
+Add `--json` to Kinelab commands for scripts. MCP tools are unavailable
 for these tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
@@ -119,6 +133,7 @@ for these tasks. The sample report shows fixed examples.
 | List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
 [Contribute to Kinelab](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [Apache-2.0](LICENSE)
