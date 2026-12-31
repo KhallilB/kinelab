@@ -2,7 +2,9 @@
 
 import json
 import tomllib
+from copy import deepcopy
 from dataclasses import dataclass
+from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
@@ -10,9 +12,10 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from .decision_view import decision_view
 from .pairing import Identifier
 from .projects import Selection, resolve_project
-from .summary import _bounded_snapshot, _read, pin_comparison
+from .summary import _bounded_snapshot, _read, pin_comparison_evidence
 from .workspace import Key, Review, Workspace
 from .workspace_context import ReviewGrants, workspace_context
 
@@ -67,7 +70,18 @@ class _Launch(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True)
 
 
 @dataclass(frozen=True)
+class MeasurementReview:
+    """The host approves one launch and one scored coordinate for both runs."""
+
+    launch: bytes
+    window_id: str
+    offset_seconds: Fraction
+    inputs: dict
+
+
+@dataclass(frozen=True)
 class _Scope:
+    launch_sha256: str
     registry: Path
     binding: Selection
     selection: str
@@ -109,6 +123,7 @@ def _load(path: Path) -> _Scope | None:
                 return None
         allowed = {review["id"] for review in preview["reviews"]}
         return _Scope(
+            launch_snapshot.sha256,
             registry,
             selection,
             launch.selection,
@@ -121,7 +136,7 @@ def _load(path: Path) -> _Scope | None:
 class ReviewConnection:
     """A caller can lose access mid-turn. New grants require a fresh connection."""
 
-    def __init__(self, launch: Path):
+    def __init__(self, launch: Path, *, measurements: MeasurementReview | None = None):
         self._path = launch.absolute()
         self._initial = _load(self._path)
         self._pinned = {
@@ -129,6 +144,7 @@ class ReviewConnection:
             for key, q in (self._initial.reviews.items() if self._initial else ())
         }
         self._coverage = self._pin_coverage()
+        self._measurements = self._pin_measurements(measurements)
         self._turn = token_urlsafe(24)
         self._revoked: set[str] = set()
 
@@ -140,13 +156,46 @@ class ReviewConnection:
         if not evidence or not evidence.coverage or "coverage" not in evidence.checks:
             return None
         try:
-            return pin_comparison(
+            return pin_comparison_evidence(
                 self._path.parent / evidence.coverage.catalog,
                 evidence.coverage.alias,
                 review=(scope.registry, scope.binding),
             )
         except PermissionError:
             return None
+
+    def _pin_measurements(self, source: MeasurementReview | None) -> MeasurementReview | None:
+        scope = self._initial
+        if not source or not scope or not self._coverage:
+            return None
+        plan = source.inputs["plan"]
+        preview = source.inputs["preview"]
+        if (
+            scope.launch_sha256 != sha256(source.launch).hexdigest()
+            or scope.binding.project != plan.project
+            or plan.coverage.windows != {source.window_id}
+            or any(
+                s.interval_id != source.window_id or s.seconds != source.offset_seconds
+                for s in preview.choices.samples
+            )
+            or any(
+                export is None or export.seconds != (source.offset_seconds,)
+                for export in (preview.baseline, preview.candidate)
+            )
+        ):
+            return None
+        return deepcopy(source)
+
+    def inspection_ids(self) -> list[str]:
+        if not self._coverage:
+            return []
+        ids = ["coverage"]
+        if self._measurements and self._initial:
+            pinned = self._pinned[self._initial.selection]
+            for name in pinned.measurements:
+                if name in pinned.checks and name not in ids:
+                    ids.append(name)
+        return ids
 
     def _questions(self) -> dict[str, tuple[_Question, _Evidence | None]] | None:
         initial = self._initial
@@ -210,25 +259,52 @@ class ReviewConnection:
             "code": "check_unavailable",
             "next_step": "Check your access and reopen the approved review.",
         }
-        if turn_ref != self._turn or check_id != "coverage" or not self.can_inspect():
+        if (
+            turn_ref != self._turn
+            or check_id not in self.inspection_ids()
+            or not self.can_inspect()
+        ):
             return unavailable
-        summary = self._coverage()
+        evidence = self._coverage()
+        summary = evidence.summary
+        result = summary.model_dump(mode="json", exclude_none=True)
         review = self.get_review()
         if review["status"] != "ready":
             return unavailable
-        result = summary.model_dump(mode="json", exclude_none=True)
         if summary.coverage is None:
             return result
-        return {
-            "schema": "review-check-v1",
-            "status": "ready",
+        source = {
             "turn_ref": self._turn,
-            "check_id": "coverage",
+            "check_id": check_id,
             "sample": review["sample"],
             "unit": review["unit"],
             "evidence_revision": review["evidence_revision"],
-            "limitation": "Coverage alone cannot establish motion quality.",
-            "summary": result,
+        }
+        if check_id == "coverage":
+            return {
+                "schema": "review-check-v1",
+                "status": "ready",
+                **source,
+                "limitation": "Coverage alone cannot establish motion quality.",
+                "summary": result,
+            }
+
+        binding = self._measurements
+        if not binding or binding.inputs["evidence"] != evidence:
+            return unavailable
+        view = decision_view(**(binding.inputs | {"evidence": evidence}))
+        row = next((r for r in view.rows if r.metric_id == check_id), None)
+        if not row or row.window_id != binding.window_id or not self.can_inspect():
+            return unavailable
+        return {
+            "schema": "review-measurement-v1",
+            "status": "ready" if view.status == "review" else "blocked",
+            **source,
+            "scored_offset_seconds": str(binding.offset_seconds),
+            "row": row.model_dump(exclude={"label"}),
+            "code": view.code,
+            "next_step": view.next_step,
+            "limitation": view.limitations,
         }
 
     def overview(self, *, status: str | None = None, offset: int = 0, limit: int = 10) -> dict:

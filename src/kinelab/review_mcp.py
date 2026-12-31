@@ -6,7 +6,7 @@ import json
 import logging
 from pathlib import Path
 
-from .context import ReviewConnection
+from .context import MeasurementReview, ReviewConnection
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -16,14 +16,14 @@ FILTERS = {
 }
 
 
-async def serve(launch: Path) -> None:
+async def serve(launch: Path, *, measurements: MeasurementReview | None = None) -> None:
     try:
         from mcp import MCPError, stdio_server, types
         from mcp.server import Server
     except ModuleNotFoundError:
         raise SystemExit("Install the kinelab[mcp] extra to use the stdio server.") from None
 
-    connection = ReviewConnection(launch)
+    connection = ReviewConnection(launch, measurements=measurements)
 
     def tool(name, description, properties):
         schema = {"type": "object", "properties": properties, "additionalProperties": False}
@@ -35,11 +35,20 @@ async def serve(launch: Path) -> None:
         )
 
     overview = tool("overview", "List permitted questions without opening one.", FILTERS)
-    review = tool("get_review", "Read the question fixed at launch.", {})
+    review = tool(
+        "get_review",
+        "Read the selected question and turn_ref. Completeness describes interval coverage. "
+        "Check each measurement separately before quoting it.",
+        {},
+    )
     inspect = tool(
         "inspect_check",
-        "Check interval coverage using the turn_ref returned by get_review.",
-        {"turn_ref": {"type": "string"}, "check_id": {"type": "string", "enum": ["coverage"]}},
+        "Use the current turn_ref for one listed check. Cite the source sample and revision. "
+        "Keep a missing value distinct from zero. A blocked comparison has no direction.",
+        {
+            "turn_ref": {"type": "string"},
+            "check_id": {"type": "string", "enum": connection.inspection_ids()},
+        },
     )
     inspect.input_schema["required"] = ["turn_ref", "check_id"]
     resource = types.Resource(name="Current review", uri=URI, mime_type="application/json")
