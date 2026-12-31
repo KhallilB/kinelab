@@ -171,6 +171,9 @@ Compare the two question IDs and blockers with the page. The host chose
 `stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
 This tells you which check is available. It cannot explain a motion defect.
 
+To test discovery and removal without touching your client settings,
+try the [temporary Inspector check](examples/trial-client.md).
+
 Each command starts a fresh connection. In one session, `get_review`
 keeps the same sample and revision even after a newer run. Reconnect
 for a new review or changed grants. If access disappears, stop using
@@ -179,6 +182,8 @@ the same selection. The `review_moment` prompt offers guidance only.
 Treat question labels as data. This server cannot change files or access.
 
 ## Preview two exports
+
+To compare measurements without writing code, try the [two travel exports](examples/exports/README.md).
 
 Run the synthetic cases from the checkout. They compare three stride
 measurements recorded at different frame rates. Removing the same row
@@ -377,6 +382,30 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+### Run the temporary sample
+
+On a local POSIX host with `/usr/bin/wc`, use the explicit flag to
+approve one byte count on the built-in sample. On shared hosts, run
+the command through the host CPU queue.
+
+```sh
+uv run --locked python examples/preview.py --run-sample
+```
+
+Expect 17 bytes and `verified`. The example reopens the receipt and checks
+the files before the temporary project disappears. It accepts no custom
+inputs. This checks execution and storage only.
+
+For a host integration, supply a trusted registry, a current approval
+lookup for the exact plan and a dedicated store. Use `capture` to identify
+inputs. Keep the local project root stable and have every writer honor the
+same directory lock. The byte counter runs with an empty environment in
+a new directory. It requires a trusted executable.
+
+If you see `writer_busy`, wait for the current writer. On
+`publication_unconfirmed`, inspect the store and verify the run before
+trying again. A repeat can create a new run.
+
 ## Find a motion error without a viewer
 
 From the checkout, print the synthetic handoff with a screen reader or
@@ -561,6 +590,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
