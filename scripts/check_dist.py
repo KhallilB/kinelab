@@ -16,6 +16,7 @@ MODULES = {
     "kinelab/pairing.py",
     "kinelab/projects.py",
     "kinelab/workspace.py",
+    "kinelab/snapshot.py",
 }
 
 
