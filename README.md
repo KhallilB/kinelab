@@ -304,6 +304,29 @@ the old answer. The optional resource `kinelab://review/current` returns
 the same selection. The `review_moment` prompt offers guidance only.
 Treat question labels as data. This server cannot change files or access.
 
+## Check which intervals support a summary
+
+If you have only a rounded speed of 2.5 m/s, request the matching
+measurements before comparing runs. Try the two synthetic splits.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_result_bundle.py
+```
+
+In the [example](src/kinelab/test_result_bundle.py), the validation
+intervals record 1.882 and 3.126 m/s. The test split reuses their names.
+Mixing the files stops the check.
+
+After approving the inputs, pass their bytes to `open_result_bundle`
+with an independent `BundleBinding`. Pin the run, split, metric, unit,
+revision, source digest, summary digest and planned interval IDs. The
+reviewed JSON summary names its CSV companion by digest. Keep that binding
+separate from the incoming files. Never infer it from a file name.
+
+A missing companion returns `summary_only` with no rows. A `ready` result
+identifies the observations you can check against the plan. It does not
+recompute the score or decide whether the candidate improved.
+
 ## Preview two exports
 
 To compare measurements without writing code, try the [two travel exports](examples/exports/README.md).
@@ -770,6 +793,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 |---|---|---|---|---|
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
+| Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |

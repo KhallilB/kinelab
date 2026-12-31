@@ -41,6 +41,7 @@ MODULES = {
     "kinelab/quality.py",
     "kinelab/receipt.py",
     "kinelab/regression.py",
+    "kinelab/result_bundle.py",
     "kinelab/review_form.py",
     "kinelab/review_mcp.py",
     "kinelab/recovery.py",
