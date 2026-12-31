@@ -192,6 +192,26 @@ optional. Row 1 is the header. A quoted record spanning lines counts as
 one row. Correct the named field and get the revised file approved before
 retrying. A preview exits 0. A refusal exits 2.
 
+## Review the decision rules before scoring
+
+Run the example checks from the checkout.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_hypothesis.py
+```
+
+The example asks whether heel drift falls by at least 0.1 mm. A smaller
+reduction would fail that rule. The result stays empty during review.
+
+Use `review_decision` to inspect a draft. Have the reviewer check the
+question, units, baseline, exclusions and limits against the evidence.
+Keep the approved digest separately. A digest from the draft alone
+cannot establish approval.
+
+Use `verify_decision` with that approval, the active policy and the
+completed candidate receipt before scoring. If a limit changes, request
+a new review. Neither call scores a run or selects a model.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -273,6 +293,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
