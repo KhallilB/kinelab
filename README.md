@@ -15,6 +15,8 @@ the stop. They still inspect the movement in their own animation viewer.
 - [Check test coverage](examples/locomotion-demo/). Compare each run with
   the plan. See how many intervals are missing or extra and whether the
   recorded test group, dataset or scoring tool changed.
+- [Compare saved runs](#compare-saved-runs). Check two receipts and their
+  files before sharing coverage counts.
 - [Open a sample report](examples/locomotion-demo/#view-the-report).
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
@@ -57,6 +59,27 @@ also match the plan.
 
 The command compares the values in three TOML files. Verify the source
 data and scoring tool before comparing scores.
+
+## Compare saved runs
+
+From the repository root, try the trusted sample catalog on stable local
+storage. It names both receipts and records the expected digest of each.
+
+```sh
+uv run --locked kinelab summary stop --catalog examples/verified-run/comparisons.toml
+```
+
+Both runs cover the planned stop. Inspect the movement separately to judge
+quality. These synthetic records illustrate the checks without running a model.
+
+Replace `stop` with `partial`. The candidate lists a turn instead of the
+stop, so you get one missing interval and one extra. Check the candidate
+against the original plan. Try `stale` to see what happens when a receipt
+differs from the catalog. Recover the approved receipt before trying again.
+
+Add `--json` for the decision, reason and next step. The summary omits
+file paths and source IDs. A match exits with 0. A blocked or stale
+comparison exits with 1. Missing, invalid or denied input exits with 2.
 
 ## Verify a saved result
 
@@ -109,16 +132,49 @@ optional. Row 1 is the header. A quoted record spanning lines counts as
 one row. Correct the named field and get the revised file approved before
 retrying. A preview exits 0. A refusal exits 2.
 
+## Preview an experiment
+
+Run this example to see what a synthetic measurement would use and produce.
+
+```sh
+uv run --locked python examples/preview.py
+```
+
+The example creates temporary sample files and prints a JSON plan. It
+requests a small CPU job with one motion input and a measurement as output.
+No job starts. Discard the plan to cancel. Each new temporary project has
+its own fingerprint. A host must recheck the inputs and obtain approval
+for that exact plan before it can run anything.
+
+## Check a required event in Python
+
+Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_authority.py
+```
+
+The example changes the handoff owner or shifts the event by one tick.
+Either change stops the check even when drift improves. A separate test
+raises one of 100 samples above the limit while the 95th percentile stays
+the same. The check compares every sample with the project’s maximum.
+
+A missing trace gives insufficient evidence. Only a policy that explicitly
+declares the check inapplicable can skip it. A verified trace establishes
+agreement with those event and sampling rules alone.
+
 ## Which interface can I use?
 
-Add `--json` to each command for scripts. MCP tools are unavailable
+Add `--json` to Kinelab commands for scripts. MCP tools are unavailable
 for these tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
-| List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
+| Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
 [Contribute to Kinelab](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [Apache-2.0](LICENSE)
