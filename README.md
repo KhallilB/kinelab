@@ -81,6 +81,30 @@ Add `--json` for the decision, reason and next step. The summary omits
 file paths and source IDs. A match exits with 0. A blocked or stale
 comparison exits with 1. Missing, invalid or denied input exits with 2.
 
+### Ask a local MCP client for the same counts
+
+The host chooses a trusted catalog and one comparison. From the repository
+root, install the optional transport and check the same selection in the CLI.
+
+```sh
+uv sync --locked --extra mcp
+.venv/bin/kinelab summary partial --catalog examples/verified-run/comparisons.toml --json
+```
+
+The sample exits with 1 because the candidate is missing one interval and
+has one extra. If you have MCP Inspector, try a temporary stdio connection.
+
+```sh
+mcp-inspector --cli --method tools/call --tool-name comparison_summary -- \
+  "$PWD/.venv/bin/python" -m kinelab.mcp \
+  --catalog "$PWD/examples/verified-run/comparisons.toml" --alias partial
+```
+
+The only tool takes no arguments. It repeats the coverage check on each call.
+The server reserves stdout for protocol messages. It offers no resources,
+prompts or write actions. Reconnect after an initial refusal or a change to
+the approved catalog or access. The core CLI works without the extra.
+
 ## Verify a saved result
 
 From the repository root, check the [synthetic stop](examples/verified-run/).
@@ -217,13 +241,14 @@ Kinelab does not infer poses or choose thresholds for you.
 
 ## Which interface can I use?
 
-Add `--json` to Kinelab commands for scripts. MCP tools are unavailable
-for these tasks. The sample report shows fixed examples.
+Add `--json` to Kinelab commands for scripts. Only saved comparison
+summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |

@@ -25,7 +25,7 @@ jobs:
         with:
           version: "0.7.8"
           enable-cache: false
-      - run: uv sync --locked --no-install-project
+      - run: uv sync --locked --no-install-project ${{ matrix.python == '3.13' && '--extra mcp' || '' }}
       - name: Check formatting and lint
         if: matrix.python == '3.12'
         run: |

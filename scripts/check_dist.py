@@ -18,6 +18,7 @@ MODULES = {
     "kinelab/feedback.py",
     "kinelab/ingest.py",
     "kinelab/mapping.py",
+    "kinelab/mcp.py",
     "kinelab/observations.py",
     "kinelab/observed_motion.py",
     "kinelab/pairing.py",
