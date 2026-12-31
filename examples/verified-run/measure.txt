@@ -1,0 +1,1 @@
+Read motion.csv. Copy the stop measurement to result.csv.
