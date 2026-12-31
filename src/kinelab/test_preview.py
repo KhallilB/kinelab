@@ -242,3 +242,17 @@ def test_standalone_preview_example_prints_a_redacted_plan(tmp_path):
     assert "/" not in result.stdout
     assert "synthetic-participant" not in result.stdout
     assert not list(tmp_path.iterdir())
+
+
+def test_run_sample_reopens_the_temporary_result(tmp_path):
+    script = Path(__file__).resolve().parents[2] / "examples" / "preview.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--run-sample"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert json.loads(result.stdout) == {"bytes": 17, "status": "verified"}
+    assert not list(tmp_path.iterdir())
