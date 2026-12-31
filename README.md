@@ -126,6 +126,24 @@ and returns 3/4 meter at 1/20 second. No converted file is saved.
 If the columns or profile changed, keep the original and review the new mapping
 before approving another digest.
 
+## Save an imported observation
+
+A Python host can keep a mapped row with its original file and mapping digests.
+The synthetic example saves row 2, clip `001`, at 1/15 second with a stride
+of 3/4 metre. Run it from the checkout.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_ingest.py
+```
+
+Use `Admission.approve` for exactly the source and mapping with purpose
+`import`. Pass the current host project separately to `preview_import` and
+`publish_import`. Keep the reader, policy and local store stable during each call.
+
+Publication checks both files again. If either changed, review a new preview.
+Each import stays separate from executed runs. A supplied engine revision
+is a label and leaves execution unverified.
+
 ## Preview an approved CSV
 
 From the repository root, check the [two-row sample](examples/csv-preview/).
@@ -208,6 +226,7 @@ for these tasks. The sample report shows fixed examples.
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
+| Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
