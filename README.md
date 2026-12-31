@@ -89,6 +89,25 @@ or `previous`. Use `current` and the same reference to check a `metric`
 filter. Omit the filter to clear it. Check the total, gaps and measurement
 support before interpreting a count. Chat cannot move playback.
 
+### Compare the frames around contact
+
+Start a temporary tools-only stdio session from the checkout.
+
+```sh
+uv run --locked --extra mcp python examples/inspect_neighbors.py --serve
+```
+
+Ask “Where is the first failure?” and then “How far did the object move
+before and after it? Which frames have estimates?” Use `get_review`,
+`review_incident` with direction `first`, then `inspect_neighbors` with
+the same turn and event references. The candidate moves from 3 to 4 to
+5 metres along the first axis. At sample 8 the force reaches 6 N against
+a 5 N maximum. The object is one metre farther right than the baseline.
+There is no estimate at contact.
+
+To inspect the candidate alone, seek to sample 8 in Rerun after running
+`uv run --locked --extra recording python examples/inspect_neighbors.py --record candidate.rrd`.
+
 ### Follow a number back to both runs
 
 Ask “Both values fell. Did both improve?” Then ask “Where did that
@@ -1101,6 +1120,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
