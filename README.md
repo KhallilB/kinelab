@@ -5,8 +5,9 @@ time intervals are missing or extra in each run.
 
 ## Try it
 
-The sample plan lists a walk, a turn and a stop. The original run (the
-baseline) includes all three. The new run (the candidate) leaves out the stop.
+The plan lists a walk, a turn and a stop. The original run (baseline)
+lists all three in a different order. Kinelab checks the interval names,
+so order doesn't matter. The new run (candidate) leaves out the stop.
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
 and Python 3.12 or 3.13.
