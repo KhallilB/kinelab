@@ -1,5 +1,6 @@
 """Inspect synthetic measurement changes from two temporary receipts."""
 
+import argparse
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
@@ -13,13 +14,13 @@ from kinelab.compare_preview import (
     PlannedSample,
     preview_comparison,
 )
-from kinelab.decision_view import Measure, observation_bytes
+from kinelab.decision_view import Measure, decision_page, decision_view, observation_bytes
 from kinelab.observations import Measurement, ObservationPlan, ObservationRun, PlannedMetric
 from kinelab.receipt import Artifact, parse_receipt, resolve_receipt
 from kinelab.summary import comparison_evidence
 from kinelab.workspace import Workspace
 
-ROOT = Path(__file__).resolve().parents[2] / "examples" / "verified-run"
+ROOT = Path(__file__).resolve().parent / "verified-run"
 PROFILE = b"""schema = "mapping-v1"
 source_unit = "s"
 target_unit = "s"
@@ -189,3 +190,25 @@ def _sample(root, missing, project, label):
             for name in names
         ),
     }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "case", choices=("complete", "missing", "unverified"), default="complete", nargs="?"
+    )
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--html", action="store_true")
+    args = parser.parse_args()
+    inputs = sample(missing=args.case == "missing")
+    if args.case == "unverified":
+        inputs["evidence"] = None
+    result = decision_view(**inputs)
+    print(
+        result.model_dump_json()
+        if args.json
+        else decision_page(result)
+        if args.html
+        else result.text()
+    )
