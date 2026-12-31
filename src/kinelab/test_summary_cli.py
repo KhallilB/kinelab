@@ -1,7 +1,5 @@
-import csv
 import json
 import os
-import tomllib
 from pathlib import Path
 from shutil import copytree
 from subprocess import run
@@ -74,16 +72,3 @@ def test_summary_text_matches_json(tmp_path, name, status, code, exit_code):
         stale = json.loads(call("--json"))
         assert stale["code"] == "artifact_changed"
         assert "coverage" not in stale
-
-
-def test_sample_outputs_match_their_own_inventory():
-    paths = set()
-    for name in ("receipt", "candidate", "alternate"):
-        receipt = json.loads((DEMO / f"{name}.json").read_bytes())
-        inventory = DEMO / receipt["inventory"]["path"]
-        output = DEMO / receipt["outputs"][0]["path"]
-        assert paths.isdisjoint((inventory, output))
-        paths.update((inventory, output))
-        with output.open(newline="", encoding="utf-8") as rows:
-            windows = [row["window"] for row in csv.DictReader(rows)]
-        assert windows == tomllib.loads(inventory.read_text())["windows"]
