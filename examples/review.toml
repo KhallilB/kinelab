@@ -1,0 +1,6 @@
+schema = "projects-v1"
+
+[projects.movement]
+root = "locomotion-demo"
+policy_version = "demo-v1"
+capabilities = ["coverage"]

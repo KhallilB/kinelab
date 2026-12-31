@@ -78,6 +78,13 @@ For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
 
+## Choose a review question
+
+[Open the offline review example](CONTRIBUTING.md#preview-review-questions)
+to explore four questions about the movement project. Choose the missing
+interval question and use the files above to check the answer. The page
+shows instructions and leaves your files unchanged.
+
 ## Which interface can I use?
 
 Add `--json` to each command for scripts. MCP tools are unavailable for all
@@ -85,7 +92,7 @@ three tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
-| List reviews | Terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
+| List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
