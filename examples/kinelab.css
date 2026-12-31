@@ -114,3 +114,52 @@ summary:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
   .kb-status svg { color: CanvasText; }
   .kb-callout[data-tone="attention"] { border-inline-start-style: dashed; }
 }
+
+.questions {
+  counter-reset: question;
+  margin-block: 2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.questions details {
+  counter-increment: question;
+  border-bottom: 1px solid var(--rule);
+}
+
+.questions summary {
+  display: grid;
+  grid-template-columns: 2ch 1fr 1rem;
+  align-items: center;
+  gap: clamp(.75rem, 2vw, 1.5rem);
+  padding: 1.25rem .5rem;
+  font-size: clamp(1.0625rem, 2vw, 1.25rem);
+  color: var(--ink);
+  list-style: none;
+}
+
+.questions summary::-webkit-details-marker { display: none; }
+
+.questions summary::before {
+  content: counter(question, decimal-leading-zero) / "";
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.questions summary::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.questions details[open] {
+  background: color-mix(in srgb, var(--cobalt) 5%, var(--paper));
+  box-shadow: inset 3px 0 var(--cobalt);
+}
+
+.questions details[open] summary { color: var(--cobalt); }
+.questions details[open] summary::after { transform: rotate(225deg); }
+.questions details p { margin: 0; padding: .875rem 1rem 1.5rem clamp(1rem, 5vw, 3.5rem); }
