@@ -699,6 +699,34 @@ The two raters see opposite sides for each source. Each sees the candidate
 on the left three times. Repeated frames count against the reuse cap and
 add no trials. This example collects no responses.
 
+## Save a blind rating
+
+A local host with the `study` extra can resume a rater's next trial
+after a lost reply. Keep the assignment store and database private.
+Reopen the same assignments on restart. Issue each rater only their own
+fresh bearer token from `app.state.sessions[rater]` through a trusted
+channel. Keep these tokens out of chat, URLs and logs.
+
+```python
+import uvicorn
+from kinelab.ratings import rating_app
+
+app = rating_app(database, assignments)
+uvicorn.run(app, host="127.0.0.1", port=8000, proxy_headers=False)
+```
+
+Run one worker. Send `Origin: http://127.0.0.1:8000` and
+`Authorization: Bearer <session>` with both requests. POST to
+`/resume` for the saved count and next blind trial. POST to `/ratings`
+with the trial's `token` and a `choice` of `left` or `right` as JSON.
+Only advance after a confirmed save or a resume. A null next trial
+means the sequence is complete.
+
+If a reply goes missing, send the same choice again or resume.
+A different choice returns `choice_conflict` and keeps the original.
+For `resume_required`, check the store and resume. For `access_denied`,
+ask the host to check the session.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -1076,6 +1104,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
+| Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
