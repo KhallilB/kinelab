@@ -61,3 +61,12 @@ def test_invalid_declarations_refuse_without_echoing_input(tmp_path, change):
     assert result.returncode == 2
     assert json.loads(result.stdout) == {"status": "invalid", "input": "workspace"}
     assert "private-value" not in result.stdout + result.stderr
+
+
+def test_preview_explains_whether_to_fix_the_path_or_the_file(tmp_path):
+    missing = preview(tmp_path / "private.toml")
+    invalid = preview(EXAMPLES / "unavailable.toml")
+    assert missing.returncode == invalid.returncode == 2
+    assert "path" in missing.stdout and "private.toml" not in missing.stdout
+    assert "workspace-v1" in invalid.stdout and "review" in invalid.stdout
+    assert "Loop seam" not in invalid.stdout
