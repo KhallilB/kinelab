@@ -256,3 +256,18 @@ def test_run_sample_reopens_the_temporary_result(tmp_path):
     )
     assert json.loads(result.stdout) == {"bytes": 17, "status": "verified"}
     assert not list(tmp_path.iterdir())
+
+
+def test_retry_sample_returns_one_verified_run(tmp_path):
+    script = Path(__file__).resolve().parents[2] / "examples" / "preview.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--retry-sample"],
+        cwd=tmp_path,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"status": "verified", "same_run": True, "bytes": 17}
+    assert not list(tmp_path.iterdir())

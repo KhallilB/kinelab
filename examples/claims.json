@@ -1,0 +1,15 @@
+{
+  "receipt": "receipt.json",
+  "output_id": "result",
+  "claims": [
+    {
+      "target": "table.1",
+      "window": "stop",
+      "metric": "drift",
+      "unit": "mm",
+      "cohort": "demo",
+      "places": 0,
+      "value": "4"
+    }
+  ]
+}

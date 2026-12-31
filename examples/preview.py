@@ -12,6 +12,7 @@ from kinelab.preview import ExperimentPreview
 from kinelab.projects import Selection, resolve_project
 from kinelab.publication import open_receipt
 from kinelab.receipt import resolve_receipt
+from kinelab.recovery import recover_sample
 from kinelab.snapshot import capture
 
 MOTION_SHA256 = "e4094b4cdfabb8786d8c9a555d9ca85bbecd8e003f4b27b5868496d56bf2cd4c"
@@ -19,8 +20,10 @@ MOTION_SHA256 = "e4094b4cdfabb8786d8c9a555d9ca85bbecd8e003f4b27b5868496d56bf2cd4
 
 def main() -> None:
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument(
-        "--run-sample", action="store_true", help="Measure the temporary sample"
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--run-sample", action="store_true", help="Measure the temporary sample")
+    mode.add_argument(
+        "--retry-sample", action="store_true", help="Reopen one temporary job twice"
     )
     args = parser.parse_args()
     with TemporaryDirectory(prefix="kinelab-preview-") as directory:
@@ -55,20 +58,41 @@ capabilities = ["coverage"]
             lambda selection, name: capture(selection.root, name).sha256,
         )
         plan = service.preview()
-        if not args.run_sample:
+        if not (args.run_sample or args.retry_sample):
             print(json.dumps(asdict(plan), sort_keys=True))
             return
 
         root = select().root
         store = root / "receipts"
         store.mkdir()
-        run = execute_sample(
-            service, plan, is_approved=lambda key: key == plan.fingerprint, store=store
-        )
+
+        def approved(key):
+            return key == plan.fingerprint
+
+        details = {}
+        if args.retry_sample:
+
+            def check_job():
+                return recover_sample(
+                    service,
+                    plan,
+                    is_approved=approved,
+                    store=store,
+                    job_id="example",
+                    host_state=lambda: "ready",
+                )
+
+            first, retry = check_job(), check_job()
+            if first.state != "verified" or retry != first:
+                raise RuntimeError("unconfirmed")
+            run = retry.run_id
+            details["same_run"] = True
+        else:
+            run = execute_sample(service, plan, is_approved=approved, store=store)
         receipt = open_receipt(store, run, approved_project="synthetic")
         resolve_receipt(receipt, root, approved_project="synthetic")
         count = int((root / receipt.outputs[0].path).read_bytes())
-        print(json.dumps({"bytes": count, "status": "verified"}))
+        print(json.dumps({"bytes": count, "status": "verified", **details}))
 
 
 if __name__ == "__main__":

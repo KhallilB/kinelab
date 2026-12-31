@@ -2,6 +2,7 @@
 
 import tomllib
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
@@ -9,7 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from .pairing import Comparison, Digest, compare
+from .pairing import Comparison, Coverage, Digest, compare
 from .projects import Selection, resolve_project
 from .receipt import ReceiptError, _RunReceipt, parse_receipt, resolve_receipt
 from .snapshot import Snapshot, SnapshotError, capture, verify
@@ -164,17 +165,44 @@ def _require_unchanged(root: Path, snapshot: Snapshot, limit: int, code: str) ->
         raise _Refusal(code)
 
 
-def pin_comparison(catalog: Path, alias: str) -> Callable[[], ComparisonSummary]:
+def pin_comparison(
+    catalog: Path, alias: str, *, review: tuple[Path, Selection] | None = None
+) -> Callable[[], ComparisonSummary]:
+    read = pin_comparison_evidence(catalog, alias, review=review)
+    return lambda: read().summary
+
+
+@dataclass(frozen=True)
+class ComparisonEvidence:
+    summary: ComparisonSummary
+    receipts: tuple[_RunReceipt, _RunReceipt] | None = None
+    plan: Coverage | None = None
+    receipt_digests: tuple[str, str] | None = None
+
+
+def pin_comparison_evidence(
+    catalog: Path, alias: str, *, review: tuple[Path, Selection] | None = None
+) -> Callable[[], ComparisonEvidence]:
     """A new grant or catalog requires a new connection."""
     try:
         entry, snapshot = _entry(catalog, alias)
+        if review is not None:
+            registry, binding = review
+            if catalog.parent / entry.registry != registry or entry.project != binding.project:
+                raise _Refusal("project_denied")
         selected = _select(catalog.parent, entry)
+        if review is not None and selected != binding:
+            raise _Refusal("project_changed")
     except _Refusal as error:
-        return partial(_refusal, str(error))
-    return partial(comparison_summary, catalog, alias, pin=(snapshot, selected))
+        if review is not None:
+            raise PermissionError("unavailable") from None
+        return partial(ComparisonEvidence, _refusal(str(error)))
+    return partial(comparison_evidence, catalog, alias, pin=(snapshot, selected))
 
 
-def _compare(catalog: Path, alias: str, pin: tuple[Snapshot, Selection] | None) -> Comparison:
+def _compare(
+    catalog: Path, alias: str, pin: tuple[Snapshot, Selection] | None
+) -> tuple[Comparison, _RunReceipt, _RunReceipt, Coverage, tuple[str, str]]:
     entry, catalog_snapshot = _entry(catalog, alias)
     if pin and catalog_snapshot != pin[0]:
         raise _Refusal("catalog_changed")
@@ -206,15 +234,24 @@ def _compare(catalog: Path, alias: str, pin: tuple[Snapshot, Selection] | None) 
         raise _Refusal("same_run")
     if baseline.plan.sha256 != candidate.plan.sha256:
         raise _Refusal("plan_mismatch")
-    return compare(plan, baseline_inventory, candidate_inventory)
+    result = compare(plan, baseline_inventory, candidate_inventory)
+    digests = baseline_snapshot.sha256, candidate_snapshot.sha256
+    return result, baseline, candidate, plan, digests
 
 
 def comparison_summary(
     catalog: Path, alias: str, *, pin: tuple[Snapshot, Selection] | None = None
 ) -> ComparisonSummary:
     """Use host-supplied catalog and grants on stable local storage."""
+    return comparison_evidence(catalog, alias, pin=pin).summary
+
+
+def comparison_evidence(
+    catalog: Path, alias: str, *, pin: tuple[Snapshot, Selection] | None = None
+) -> ComparisonEvidence:
+    """Keep verified local receipts out of public summary responses."""
     try:
-        result = _compare(catalog, alias, pin)
+        result, baseline, candidate, plan, digests = _compare(catalog, alias, pin)
     except _Refusal as error:
         code = str(error)
     except ReceiptError:
@@ -226,20 +263,23 @@ def comparison_summary(
         }.get(str(error), "artifact_changed")
     else:
         if result.status == "matched":
-            return ComparisonSummary(
+            summary = ComparisonSummary(
                 status="matched",
                 code="coverage_matched",
                 next_step="Review the motion separately. Coverage alone cannot establish quality.",
                 coverage=result,
             )
-        return ComparisonSummary(
-            status="blocked",
-            code="coverage_blocked",
-            next_step="Check for missing or extra intervals and changed evidence against the frozen plan.",
-            coverage=result,
-        )
+        else:
+            summary = ComparisonSummary(
+                status="blocked",
+                code="coverage_blocked",
+                next_step="Check for missing or extra intervals and changed evidence against the frozen plan.",
+                coverage=result,
+            )
 
-    return _refusal(code)
+        return ComparisonEvidence(summary, (baseline, candidate), plan, digests)
+
+    return ComparisonEvidence(_refusal(code))
 
 
 def _refusal(code: str) -> ComparisonSummary:

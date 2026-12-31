@@ -1,8 +1,10 @@
 """Preview two admitted exports against one explicit frozen cohort."""
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from fractions import Fraction
+from hashlib import sha256
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -91,6 +93,12 @@ class ExportPreview:
     schema_sha256: str
     seconds: tuple[Fraction, ...]
     rows: int
+    values_sha256: str | None = None
+
+
+def measurement_digest(values: Iterable[tuple[str, str, str, Fraction]]) -> str:
+    rows = sorted((window, metric, unit, str(value)) for window, metric, unit, value in values)
+    return sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -213,6 +221,9 @@ def preview_comparison(
             choice=choice,
             profile=table.profile,
             rows=len(table.rows),
+            values_sha256=measurement_digest(
+                (r.interval_id, r.metric_id, r.unit, r.value) for r in table.rows
+            ),
             mapping_sha256=table.mapping_sha256,
             schema_sha256=table.schema_sha256,
             seconds=tuple(sorted({row.seconds for row in table.rows})),

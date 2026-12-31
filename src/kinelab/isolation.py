@@ -1,4 +1,4 @@
-"""Run the fixed line-count preview on a macOS host."""
+"""Run the fixed preview and training adapters on a macOS host."""
 
 import os
 import subprocess
@@ -11,6 +11,7 @@ from .admission import Admission, AdmissionError, Inventory
 
 _RUNTIME = Path("/usr/bin/sandbox-exec")
 _ADAPTER = ("/usr/bin/wc", "-l")
+_CUT = ("/usr/bin/cut", "-f", "2")
 _PROFILE = """
 (version 1)
 (deny default)
@@ -30,11 +31,24 @@ def count_lines(
     admission: Admission, inventory: Inventory, reader: Callable[[str], bytes]
 ) -> int:
     """Count newline bytes in one admitted preview source."""
-    if sys.platform != "darwin" or not _RUNTIME.is_file() or not os.access(_RUNTIME, os.X_OK):
-        raise IsolationError("isolation_unavailable")
+    _require_runtime()
     if inventory.purpose != "preview" or len(inventory.required) != 1:
         raise AdmissionError("restricted_purpose")
     (data,) = admission.use(inventory, reader)
+    result = _run(data, extract=False)
+    try:
+        return int(result.strip().partition(b" ")[0])
+    except ValueError:
+        raise IsolationError("isolation_unavailable") from None
+
+
+def _require_runtime() -> None:
+    if sys.platform != "darwin" or not _RUNTIME.is_file() or not os.access(_RUNTIME, os.X_OK):
+        raise IsolationError("isolation_unavailable")
+
+
+def _run(data: bytes, *, extract: bool) -> bytes:
+    adapter = _CUT if extract else _ADAPTER
     try:
         with TemporaryDirectory(dir="/private/tmp") as folder:
             source = Path(folder) / "input"
@@ -45,14 +59,14 @@ def count_lines(
                 [
                     _RUNTIME,
                     "-D",
-                    f"ADAPTER={_ADAPTER[0]}",
+                    f"ADAPTER={adapter[0]}",
                     "-D",
                     f"INPUT={source}",
                     "-D",
                     f"OUTPUT={output}",
                     "-p",
                     _PROFILE,
-                    *_ADAPTER,
+                    *adapter,
                     source,
                 ],
                 cwd=output,
@@ -63,6 +77,6 @@ def count_lines(
                 timeout=10,
                 check=True,
             )
-            return int(result.stdout.strip().partition(b" ")[0])
+            return result.stdout
     except (OSError, subprocess.SubprocessError, ValueError):
         raise IsolationError("isolation_unavailable") from None
