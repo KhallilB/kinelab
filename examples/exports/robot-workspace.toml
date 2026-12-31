@@ -1,0 +1,8 @@
+schema = "workspace-v1"
+project = "robot"
+capabilities = ["events"]
+
+[[reviews]]
+id = "wrap"
+label = "Did the gripper slip?"
+capability = "events"

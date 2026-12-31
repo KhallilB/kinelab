@@ -1,0 +1,33 @@
+{
+  "project": "locomotion",
+  "revision": "demo-v1",
+  "participants": [
+    "walker"
+  ],
+  "sources": [
+    {
+      "id": "measurements",
+      "sha256": "b84cde7b78f2881e72c2c9aae90455fee625b8c133284e75d787575df6515fa8",
+      "purposes": [
+        "import"
+      ],
+      "participants": [
+        "walker"
+      ],
+      "split": "demo",
+      "parents": []
+    },
+    {
+      "id": "profile",
+      "sha256": "43062fb044cbc66b282a3c5a2c22dbb1c98305f4fe331859d5b72585b2f16c68",
+      "purposes": [
+        "import"
+      ],
+      "participants": [
+        "walker"
+      ],
+      "split": "demo",
+      "parents": []
+    }
+  ]
+}
