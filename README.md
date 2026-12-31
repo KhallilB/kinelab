@@ -180,6 +180,34 @@ Try `--case missing` to see what to restore. With `--case denied`,
 step. The terminal checks the same permission. The example uses a fixed
 synthetic request and saves no transcript.
 
+### Check a later frame in chat
+
+Ask “What did we measure here, and what do we know two frames later?”
+The reviewer is now at frame 12. The original question concerned frame 8.
+Compare the proposed frame with an explicit choice in the sample host.
+
+```sh
+uv run --locked python examples/return_moment.py
+uv run --locked python examples/return_moment.py --accept
+```
+
+The first command leaves the selection at 12. The second opens frame 10.
+Both cite the runner in draft `draft-a` with the path and pose layers.
+At frame 8 the baseline is 180 seconds, or 3 minutes. That is 1.5 seconds
+above this sample’s diagnostic limit. Frame 10 is one third of a second
+into the recording. Its measurement is unknown.
+
+After syncing the MCP extra, use this temporary stdio command.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/return_moment.py" --serve
+```
+
+Call `get_review`, then `cite_moment` with this session’s `turn_ref`.
+Only the host can accept the offer. A host can retain the pending request
+in memory across clients. Restarting this example creates a new request.
+If the recording changes, keep the current frame and reopen the request.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -669,6 +697,27 @@ If the result is unconfirmed, inspect the host and receipt before any new
 attempt. Never assign a fresh ID just to bypass missing proof. A verified
 receipt confirms the sample output only.
 
+### Resume a synthetic batch
+
+A Python host can resume two measurements after the first one finishes.
+Run this example from the test suite on a local POSIX host.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_batch.py
+```
+
+The host creates a `Shard` for each job ID, preview service and plan.
+Keep the original ordered tuple, absolute store, approval fingerprint
+and job states. Call `Batch(store, shards).resume` with the current
+approval and host state providers. Only the unfinished measurement runs
+after the interruption. The first receipt and output stay in place.
+
+Every step checks the inputs of all shards and verifies prior receipts.
+Use this for small batches. If a parent is revoked, stop before opening
+the checkpoint. If a claim is missing but a result remains, reconcile
+the original request with the host. If all local records disappear, the
+host must still know which jobs already ran.
+
 ### Run the temporary sample
 
 On a local POSIX host with `/usr/bin/wc`, use the explicit flag to
@@ -924,6 +973,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Check a later frame | [Frame example](#check-a-later-frame-in-chat) | MCP `cite_moment` | Keep the approved request in the host | `moment_unavailable` — verify both frames |
 | Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
 | Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
@@ -939,6 +989,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
 | Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
