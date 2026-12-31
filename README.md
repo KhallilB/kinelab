@@ -85,6 +85,23 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+## Check a required event in Python
+
+Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_authority.py
+```
+
+The example changes the handoff owner or shifts the event by one tick.
+Either change stops the check even when drift improves. A separate test
+raises one of 100 samples above the limit while the 95th percentile stays
+the same. The check compares every sample with the project’s maximum.
+
+A missing trace gives insufficient evidence. Only a policy that explicitly
+declares the check inapplicable can skip it. A verified trace establishes
+agreement with those event and sampling rules alone.
+
 ## Which interface can I use?
 
 Add `--json` to each command for scripts. MCP tools are unavailable for all
@@ -92,6 +109,7 @@ three tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
