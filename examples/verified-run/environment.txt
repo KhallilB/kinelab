@@ -1,0 +1,1 @@
+Manual measurement, no software dependencies.

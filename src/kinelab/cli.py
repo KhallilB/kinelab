@@ -3,12 +3,76 @@ import json
 import shutil
 import textwrap
 import tomllib
-from pathlib import Path
+from hashlib import sha256
+from pathlib import Path, PurePosixPath
+from stat import S_ISLNK, S_ISREG
 from unicodedata import east_asian_width
 
+from pydantic import TypeAdapter
+
 from .feedback import next_step
-from .pairing import Coverage, compare
+from .pairing import Coverage, Digest, compare
+from .projects import resolve_project
+from .receipt import ReceiptError, parse_receipt, resolve_receipt
+from .snapshot import SnapshotError
 from .workspace import Workspace
+
+_DIGEST = TypeAdapter(Digest)
+_VERIFY_RESULTS = {
+    "digest_matched": ("verified", "Receipt verified.", ""),
+    "external_digest_missing": (
+        "self_consistent",
+        "Receipt and referenced files agree.",
+        "Supply a separately saved SHA-256 digest to verify the receipt.",
+    ),
+    "receipt_digest_mismatch": (
+        "stale",
+        "The receipt differs from the saved digest.",
+        "Restore the original receipt from a trusted copy and retry with the saved digest.",
+    ),
+    "artifact_changed": (
+        "stale",
+        "A referenced file changed.",
+        "Restore the original file from a trusted copy, then retry.",
+    ),
+    "receipt_unavailable": (
+        "incomplete",
+        "The completed receipt is unavailable.",
+        "Check read access and select a completed receipt.",
+    ),
+    "artifact_unavailable": (
+        "incomplete",
+        "A referenced file is unavailable.",
+        "Check read access or restore the original file, then retry.",
+    ),
+    "invalid_receipt_path": (
+        "invalid",
+        "The receipt path is invalid.",
+        "Use a relative path to a regular file inside the approved project folder.",
+    ),
+    "invalid_receipt": (
+        "invalid",
+        "The receipt or its evidence is invalid.",
+        "Recover the complete receipt and evidence for the approved project, then retry.",
+    ),
+    "invalid_digest": (
+        "invalid",
+        "The saved digest is invalid.",
+        "Supply the separately saved SHA-256 digest as 64 lowercase hexadecimal characters.",
+    ),
+    "project_unavailable": (
+        "invalid",
+        "The approved project is unavailable.",
+        "Check the operator's registry and select an approved project with coverage access.",
+    ),
+}
+_VERIFY_EXIT_CODES = {
+    "verified": 0,
+    "self_consistent": 1,
+    "stale": 1,
+    "incomplete": 2,
+    "invalid": 2,
+}
 
 
 def line(message: str, *, wide: bool = False) -> None:
@@ -59,10 +123,73 @@ def show_workspace(path: Path, as_json: bool) -> int:
     return 0
 
 
+def _read_saved_receipt(root: Path, path: str) -> bytes:
+    name = PurePosixPath(path)
+    if not name.parts or name.is_absolute() or ".." in name.parts or str(name) != path:
+        raise ReceiptError("invalid_receipt_path")
+    if any(char in path for char in ("\\", ":", "\x00")):
+        raise ReceiptError("invalid_receipt_path")
+    if any(part.casefold().startswith(".staging-") for part in name.parts):
+        raise FileNotFoundError
+    for part in name.parts:
+        root /= part
+        mode = root.lstat().st_mode
+        if S_ISLNK(mode):
+            raise ReceiptError("invalid_receipt_path")
+    if not S_ISREG(mode):
+        raise ReceiptError("invalid_receipt_path")
+    return root.read_bytes()
+
+
+def _verify_code(args: argparse.Namespace) -> str:
+    try:
+        selected = resolve_project(
+            args.registry, {"project": args.project, "capability": "coverage"}
+        )
+    except (ValueError, PermissionError):
+        return "project_unavailable"
+    if args.sha256 is not None:
+        try:
+            _DIGEST.validate_python(args.sha256)
+        except ValueError:
+            return "invalid_digest"
+    try:
+        data = _read_saved_receipt(selected.root, args.receipt)
+    except ReceiptError:
+        return "invalid_receipt_path"
+    except OSError:
+        return "receipt_unavailable"
+    if args.sha256 is not None and sha256(data).hexdigest() != args.sha256:
+        return "receipt_digest_mismatch"
+    try:
+        receipt = parse_receipt(data)
+        resolve_receipt(receipt, selected.root, approved_project=selected.project)
+    except ReceiptError:
+        return "invalid_receipt"
+    except SnapshotError as error:
+        return {
+            "stale_input": "artifact_changed",
+            "invalid_path": "invalid_receipt",
+        }.get(str(error), "artifact_unavailable")
+    return "digest_matched" if args.sha256 is not None else "external_digest_missing"
+
+
+def _verify_command(args: argparse.Namespace) -> int:
+    code = _verify_code(args)
+    status, message, recovery = _VERIFY_RESULTS[code]
+    if args.json:
+        print(json.dumps({"schema": "receipt-verification-v1", "status": status, "code": code}))
+    else:
+        line(message)
+        if recovery:
+            line(recovery)
+    return _VERIFY_EXIT_CODES[status]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="kinelab",
-        description="Preview a motion project or check which intervals you tested.",
+        description="Preview a motion project, check coverage or verify a receipt.",
     )
     commands = parser.add_subparsers(required=True, dest="command")
     check = commands.add_parser(
@@ -83,11 +210,24 @@ def main() -> int:
         description="List the project's reviews without opening an animation or running a test.",
     )
     workspace.add_argument("description", metavar="file", type=Path, help="Project TOML file")
-    for command in (check, workspace):
+    verify = commands.add_parser(
+        "verify", help="Verify a saved receipt and its referenced files"
+    )
+    verify.add_argument("receipt", help="Receipt path relative to the approved project folder")
+    verify.add_argument(
+        "--registry", required=True, type=Path, help="Operator's project registry"
+    )
+    verify.add_argument("--project", required=True, help="Approved project ID")
+    verify.add_argument(
+        "--sha256", help="Separately saved receipt digest in lowercase hexadecimal"
+    )
+    for command in (check, workspace, verify):
         command.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args()
     if args.command == "workspace":
         return show_workspace(args.description, args.json)
+    if args.command == "verify":
+        return _verify_command(args)
 
     inputs = {}
     for role in roles:
