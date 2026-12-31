@@ -15,6 +15,7 @@ from pydantic import TypeAdapter
 from .admission import Admission, AdmissionError, Policy
 from .csv_input import REAPPROVAL, preview_csv
 from .feedback import next_step
+from .mapping import MappingError, replay_mapping
 from .pairing import Comparison, Coverage, Digest, compare
 from .projects import resolve_project
 from .receipt import ReceiptError, parse_receipt, resolve_receipt
@@ -214,19 +215,75 @@ def _policy_fields(pairs: list[tuple[str, object]]) -> dict:
     return fields
 
 
-def _csv_policy(path: Path) -> Policy:
+def _configuration(path: Path) -> bytes:
     if not S_ISREG(path.lstat().st_mode):
         raise ValueError
     with path.open("rb") as stream:
         data = stream.read(_POLICY_LIMIT + 1)
     if len(data) > _POLICY_LIMIT:
         raise ValueError
+    return data
+
+
+def _csv_policy(path: Path) -> Policy:
+    data = _configuration(path)
     # Check duplicates before the typed parser collapses keys and sets.
     json.loads(data.decode("utf-8"), object_pairs_hook=_policy_fields)
     policy = _POLICY.validate_json(data)
     if any(source.parents for source in policy.sources):
         raise ValueError
     return policy
+
+
+def _mapped_preview(args: argparse.Namespace, data: bytes) -> dict:
+    if args.profile is None or args.profile_sha256 is None:
+        raise MappingError("missing_mapping")
+    try:
+        profile = _configuration(args.profile)
+    except (ValueError, OSError):
+        raise MappingError("unavailable_mapping") from None
+    table = replay_mapping(profile, data, expected_sha256=args.profile_sha256)
+    count = len(table.rows)
+    unit = table.rows[0].unit
+    rows = "row" if count == 1 else "rows"
+    step = "Check the mapped unit and timebase before import."
+    return {
+        "status": "preview",
+        "code": "mapping_preview",
+        "profile_sha256": table.mapping_sha256,
+        "schema_sha256": table.schema_sha256,
+        "rows": count,
+        "unit": unit,
+        "next_step": step,
+        "message": f"Mapped {count} {rows} to {unit} and seconds. Nothing was saved. {step}",
+    }
+
+
+def _mapping_error(error: MappingError) -> dict:
+    code = str(error)
+    where = f" at row {error.row}" if error.row is not None else ""
+    if error.field:
+        where += f", {error.field}"
+    step = {
+        "missing_mapping": "Supply both the profile and its approved digest.",
+        "unavailable_mapping": "Check the profile file, read access and 1 MiB limit.",
+        "stale_mapping": "Restore the approved profile or have the new mapping reviewed.",
+        "invalid_mapping": "Check the column names, timebase and unit conversion.",
+        "invalid_encoding": "Export the file as UTF-8.",
+        "schema_changed": "Review the new column names before reusing this mapping.",
+        "unit_mismatch": "Check the recorded unit against the approved mapping.",
+        "duplicate_measurement": "Check for repeated measurements at the same time.",
+    }.get(code, "Check the CSV fields and quoting against the approved profile.")
+    if error.row is not None:
+        step = f"{step} {REAPPROVAL}"
+    return {
+        "status": "invalid",
+        "code": code,
+        "row": error.row,
+        "field": error.field,
+        "next_step": step,
+        "message": f"Mapping stopped{where}. Nothing was saved. {step}",
+    }
 
 
 def _csv_command(args: argparse.Namespace) -> int:
@@ -243,7 +300,13 @@ def _csv_command(args: argparse.Namespace) -> int:
     gate = Admission(lambda: _csv_policy(args.policy), lambda _: snapshot()[1])
     try:
         inventory = gate.approve((args.source,), "preview", args.split)
-        result = preview_csv(gate, inventory, lambda _: snapshot()[0])
+        if args.profile is None and args.profile_sha256 is None:
+            result = preview_csv(gate, inventory, lambda _: snapshot()[0])
+        else:
+            (data,) = gate.use(inventory, lambda _: snapshot()[0])
+            result = _mapped_preview(args, data)
+    except MappingError as error:
+        result = _mapping_error(error)
     except (AdmissionError, _InputTooLarge) as error:
         code = "input_too_large" if isinstance(error, _InputTooLarge) else str(error)
         step = {
@@ -334,6 +397,8 @@ def main() -> int:
     )
     csv.add_argument("--policy", required=True, type=Path, help="Trusted JSON source catalog")
     csv.add_argument("--source", required=True, help="Approved source ID")
+    csv.add_argument("--profile", type=Path, help="Reviewed column and unit mapping")
+    csv.add_argument("--profile-sha256", help="Separately approved digest of the mapping")
     csv.add_argument("--split", required=True, help="Approved split")
     summary = commands.add_parser(
         "summary", help="Check coverage for two pinned runs", allow_abbrev=False
