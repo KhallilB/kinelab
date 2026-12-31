@@ -713,6 +713,37 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+### Ask for one approved measurement in chat
+
+Use a tools-only client with no shell or file access to the operator's
+directory. From the checkout, create a new synthetic request.
+
+```sh
+uv run --locked --extra mcp python examples/approved_action.py sample-count --init
+```
+
+Run the same command with `--serve` in place of `--init` as a temporary
+stdio server. Ask “What will this count, what will it save and how can
+I stop it?” The client uses `get_review` then `preview_action`. Compare
+the request reference with the operator's preview. Saying yes in chat
+leaves the request unsent.
+
+The operator can approve that reference for five minutes in another
+terminal. Replace `REF` with the exact reference after checking the effect.
+
+```sh
+uv run --locked --extra mcp python examples/approved_action.py sample-count --approve REF
+```
+
+Ask the client to submit the preview once. If the reply is lost, ask
+for `action_status` using the same reference. A retry of `submit_action`
+returns the same completed count. Withholding approval prevents a launch.
+A running count may finish. Close the connection to stop the server.
+
+The example fixes the caller and counts bytes. Your host must authenticate
+the caller, protect the operator directory and supply the approval check.
+Leave these tools disabled on a read-only connection.
+
 ### Check a job after a lost reply
 
 Ask “Did the measurement finish? What was saved, and what should I do
@@ -1065,6 +1096,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
+| Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
