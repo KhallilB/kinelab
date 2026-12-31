@@ -118,6 +118,39 @@ approve a change or start a job.
 If the review changed, discard the answer. Reopen the approved comparison
 and ask again with a fresh reference. The example saves no conversation.
 
+### Resume a question in a new chat
+
+Close the chat. In a fresh client, ask “What were we checking, which
+frame was it, and what still needs a person?” The sample host keeps one
+approved question about arrival. It creates a new turn each time.
+
+Try the request in the terminal first. The history shows the question
+and the exact check without measurements or actions. An edited question
+previews a different request. It cannot change the approved one.
+
+```sh
+uv run --locked python examples/resume_review.py --history
+uv run --locked python examples/resume_review.py --question "Was arrival later?"
+uv run --locked python examples/resume_review.py --json
+```
+
+After syncing the MCP extra, start a temporary stdio connection twice.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/resume_review.py" --serve
+```
+
+Call `get_review` in each chat. Compare the request ID in `brief`.
+Use only the new `turn_ref` with `inspect_check` for `arrival`. Scoring
+starts at frame 8 of the source, so the offset is zero seconds there.
+Use `prepare_reply` to check a suggestion. The recording revision is
+unknown. A person needs to inspect the original before assigning a cause.
+
+Try `--case missing` to see what to restore. With `--case denied`,
+`--case stale` or `--case unsupported`, stop and follow the recovery
+step. The terminal checks the same permission. The example uses a fixed
+synthetic request and saves no transcript.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -528,6 +561,37 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+### Check a job after a lost reply
+
+Ask “Did the measurement finish? What was saved, and what should I do
+next?” The host can offer `job_status` for one approved request. It takes
+no arguments. It cannot submit, resume or cancel work.
+
+Try it with a new synthetic sample. Run the start command once through
+the host CPU queue on shared machines. The new folder keeps the inputs,
+result and receipt for the next session.
+
+```sh
+mkdir -p .local
+uv run --locked --extra mcp python examples/job_status.py .local/sample-job --start
+uv run --locked --extra mcp python examples/job_status.py .local/sample-job --json
+```
+
+For a temporary stdio connection, use the same folder.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/job_status.py" "$PWD/.local/sample-job" --serve
+```
+
+Ask twice. Expect the same request, `complete`, `receipt_verified` and
+the same run ID as the terminal. Omit `--json` to read the result as text.
+The example assumes the host has finished and checks the saved files on
+each lookup. A second start in that directory stops without replacing it.
+
+A live host supplies its own job state. Wait for queued or active work.
+Only the host can cancel it. If the effect is unknown, ask the host to
+reconcile the original request before submitting anything else.
+
 ### Retry the temporary job
 
 Run `uv run --locked python examples/preview.py --retry-sample`.
@@ -797,6 +861,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
+| Resume a question | [New chat or terminal](#resume-a-question-in-a-new-chat) | MCP `get_review` or `examples/resume_review.py --json` | Reauthorize the exact request | `request_unavailable` — verify access and evidence |
 | Check a suggested cause | [Chat or sample client](#check-a-suggested-explanation) | MCP `prepare_reply` | Inspect the original recording and decide | `check_unavailable` — reopen the approved review |
 | Check the selected stop | [Chat or sample client](#ask-about-a-stop-in-chat) | MCP `get_review` then `inspect_check` | Choose an approved launch | `check_unavailable` — check access and reconnect |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
@@ -811,6 +876,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
+| Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
 | Retry a sample | [Terminal](#retry-the-temporary-job) | `python examples/preview.py --retry-sample` | Retain host job ID and approval | `unconfirmed` — inspect saved evidence |
 | Run the sample | Terminal | `python examples/preview.py --run-sample` | Approve one temporary byte count | `writer_busy` — wait for the writer |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |

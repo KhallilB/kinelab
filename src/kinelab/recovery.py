@@ -16,7 +16,13 @@ from .execution import (
     _plan_bytes,
     execute_sample,
 )
-from .preview import ExperimentPreview, Plan, _call_provider, _require_approval
+from .preview import (
+    ExperimentPreview,
+    Plan,
+    ValidatedExperiment,
+    _call_provider,
+    _require_approval,
+)
 from .publication import PublicationError, _project_directory, _publish, open_receipt
 from .receipt import ReceiptError, resolve_receipt
 from .snapshot import SnapshotError
@@ -75,6 +81,31 @@ def _check_host(state: HostState, marker: Path) -> Recovery | None:
     return None
 
 
+def _request_files(
+    store: Path, project: str, job_id: str, plan: Plan
+) -> tuple[Path, Path, str]:
+    directory = _project_directory(store, project)
+    key = sha256(job_id.encode()).hexdigest()
+    reference = directory / f"request-v1-{key}"
+    identity = sha256(f"{plan.fingerprint}:{key}".encode()).hexdigest()
+    run_id = f"run-{identity}"
+    marker = directory / f"interrupted-v1-{key}"
+    return reference, marker, run_id
+
+
+def _verified_receipt(current: ValidatedExperiment, store: Path, run_id: str) -> bool:
+    selection = current.selection
+    project = selection.project
+    try:
+        receipt = open_receipt(store, run_id, approved_project=project)
+        resolve_receipt(receipt, selection.root, approved_project=project)
+    except (PublicationError, ReceiptError, SnapshotError):
+        return False
+    return receipt.policy.sha256 == sha256(
+        _plan_bytes(current.plan)
+    ).hexdigest() and receipt.dataset.sha256 == _input_digest(current)
+
+
 def recover_sample(
     service: ExperimentPreview,
     plan: Plan,
@@ -98,12 +129,7 @@ def recover_sample(
     if current.selection != selection:
         raise PublicationError("stale_selection")
     project = selection.project
-    directory = _project_directory(store, project)
-    key = sha256(job_id.encode()).hexdigest()
-    reference = directory / f"request-v1-{key}"
-    identity = sha256(f"{plan.fingerprint}:{key}".encode()).hexdigest()
-    run_id = f"run-{identity}"
-    marker = directory / f"interrupted-v1-{key}"
+    reference, marker, run_id = _request_files(store, project, job_id, plan)
     state = _call_provider("state_unavailable", host_state)
     if stopped := _check_host(state, marker):
         return stopped
@@ -131,17 +157,9 @@ def recover_sample(
                     raise PublicationError("store_unavailable") from None
                 raise
 
-    try:
-        receipt = open_receipt(store, run_id, approved_project=project)
-        resolve_receipt(receipt, selection.root, approved_project=project)
-    except (PublicationError, ReceiptError, SnapshotError):
-        receipt = None
+    verified = _verified_receipt(current, store, run_id)
     if stopped := _check_host(_call_provider("state_unavailable", host_state), marker):
         return stopped
-    if (
-        receipt is None
-        or receipt.policy.sha256 != sha256(_plan_bytes(plan)).hexdigest()
-        or receipt.dataset.sha256 != _input_digest(current)
-    ):
+    if not verified:
         return Recovery("unconfirmed")
     return Recovery("verified", run_id)
