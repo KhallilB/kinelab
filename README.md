@@ -163,6 +163,22 @@ A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
 
+## Check every participant in a recording
+
+Use `kinelab.quality.check_quality` in Python when you have visibility
+intervals and measurements for each participant. Define the required
+participants, frame range and limits in a `QualityPlan`. The first frame
+is included. The end frame is excluded.
+
+For example, a plan might allow ten consecutive hidden frames. Two
+five-frame gaps separated by a visible frame stay within that limit.
+Eleven consecutive hidden frames for either participant block the pair.
+
+Inspect the counts for visibility, floor, reprojection, recovery and
+clearance. A missing observation needs more evidence. A failed reading
+exceeds the project's limit. Check units before comparing values.
+Kinelab does not infer poses or choose thresholds for you.
+
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. MCP tools are unavailable
@@ -170,6 +186,7 @@ for these tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
