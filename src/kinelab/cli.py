@@ -15,7 +15,10 @@ from pydantic import TypeAdapter
 from .admission import Admission, AdmissionError, Policy
 from .csv_input import REAPPROVAL, preview_csv
 from .feedback import next_step
+from .ingest import ImportRequest
 from .mapping import MappingError, replay_mapping
+from .onboarding import _error as import_error
+from .onboarding import guide_import
 from .pairing import Comparison, Coverage, Digest, compare
 from .projects import resolve_project
 from .receipt import ReceiptError, parse_receipt, resolve_receipt
@@ -215,20 +218,24 @@ def _policy_fields(pairs: list[tuple[str, object]]) -> dict:
     return fields
 
 
-def _configuration(path: Path) -> bytes:
+def _configuration(path: Path, limit: int = _POLICY_LIMIT) -> bytes:
     if not S_ISREG(path.lstat().st_mode):
         raise ValueError
     with path.open("rb") as stream:
-        data = stream.read(_POLICY_LIMIT + 1)
-    if len(data) > _POLICY_LIMIT:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
         raise ValueError
     return data
 
 
-def _csv_policy(path: Path) -> Policy:
+def _csv_policy(path: Path, *, project: str | None = None) -> Policy:
     data = _configuration(path)
     # Check duplicates before the typed parser collapses keys and sets.
-    json.loads(data.decode("utf-8"), object_pairs_hook=_policy_fields)
+    fields = json.loads(data.decode("utf-8"), object_pairs_hook=_policy_fields)
+    if project is not None:
+        if not isinstance(fields, dict) or fields.pop("project", None) != project:
+            raise ValueError
+        data = json.dumps(fields).encode()
     policy = _POLICY.validate_json(data)
     if any(source.parents for source in policy.sources):
         raise ValueError
@@ -329,6 +336,47 @@ def _csv_command(args: argparse.Namespace) -> int:
     return 0 if result["status"] == "preview" else 2
 
 
+def _ingest(args: argparse.Namespace) -> dict:
+    inputs = (
+        args.file,
+        args.source,
+        args.profile,
+        args.mapping,
+        args.policy,
+        args.project,
+        args.split,
+    )
+    if args.demo:
+        if any(value is not None for value in inputs):
+            return import_error("invalid_request")
+        return guide_import(demo=True, store=args.store, apply=args.apply)
+    if not all(inputs):
+        return import_error("invalid_request")
+    try:
+        request = ImportRequest(
+            project=args.project, source_id=args.source, mapping_id=args.mapping
+        )
+    except ValueError:
+        return import_error("invalid_request")
+
+    def read(name: str) -> bytes:
+        if name == request.source_id:
+            return _configuration(args.file, _CSV_LIMIT)
+        if name == request.mapping_id:
+            return _configuration(args.profile)
+        raise KeyError
+
+    return guide_import(
+        store=args.store,
+        apply=args.apply,
+        request=request,
+        approved_project=args.project,
+        split=args.split,
+        current_policy=lambda: _csv_policy(args.policy, project=request.project),
+        read=read,
+    )
+
+
 def _coverage_lines(result: Comparison) -> None:
     line(f"Coverage {result.status} · Planned intervals: {result.expected}")
     for role in ("baseline", "candidate"):
@@ -407,9 +455,46 @@ def main() -> int:
     summary.add_argument(
         "--catalog", required=True, type=Path, help="Trusted comparison catalog"
     )
-    for command in (check, workspace, verify, csv, summary):
+    ingest = commands.add_parser(
+        "ingest", help="Preview an import. Try kinelab ingest --demo", allow_abbrev=False
+    )
+    ingest.add_argument("file", nargs="?", type=Path, help="Approved CSV file")
+    ingest.add_argument("--demo", action="store_true", help="Try two sample rows offline")
+    ingest.add_argument("--project", help="Approved project ID")
+    ingest.add_argument("--source", help="CSV ID in the catalog")
+    ingest.add_argument("--mapping", help="Mapping ID in the catalog")
+    ingest.add_argument("--profile", type=Path, help="Approved mapping file")
+    ingest.add_argument("--policy", type=Path, help="Trusted import catalog for the project")
+    ingest.add_argument("--split", help="Approved split")
+    ingest.add_argument(
+        "--store",
+        type=Path,
+        default=Path("."),
+        help="Receipt folder (default is the current folder)",
+    )
+    ingest.add_argument(
+        "--apply", metavar="DIGEST", help="Save the preview identified by this digest"
+    )
+    for command in (check, workspace, verify, csv, summary, ingest):
         command.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args()
+    if args.command == "ingest":
+        result = _ingest(args)
+        if args.json:
+            print(json.dumps(result))
+        elif command_line := result.get("command"):
+            line(result["message"].removesuffix(command_line).rstrip())
+            print(command_line)
+        else:
+            print(
+                textwrap.fill(
+                    result["message"],
+                    width=shutil.get_terminal_size().columns,
+                    break_long_words=False,
+                    break_on_hyphens=False,
+                )
+            )
+        return 0 if result["status"] in ("preview", "saved") else 2
     if args.command == "summary":
         return _summary_command(args)
     if args.command == "preview-csv":
