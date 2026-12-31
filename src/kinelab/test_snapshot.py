@@ -52,3 +52,13 @@ def test_only_canonical_regular_files_below_root_are_eligible(tmp_path):
     (root / "other").hardlink_to(root / "input")
     with pytest.raises(SnapshotError):
         capture(root, "other")
+
+
+def test_snapshot_requires_exact_folder_and_file_names(tmp_path):
+    folder = tmp_path / "Recordings"
+    folder.mkdir()
+    (folder / "Stop.bin").write_bytes(b"abc")
+    capture(tmp_path, "Recordings/Stop.bin")
+    for path in ("recordings/Stop.bin", "Recordings/stop.bin"):
+        with pytest.raises(SnapshotError):
+            capture(tmp_path, path)

@@ -30,6 +30,13 @@ def capture(root: Path, path: str) -> Snapshot:
         source = base / name
         if source.resolve(strict=True) != source:
             raise SnapshotError("invalid_path")
+        # resolve() can preserve an alias on a case-insensitive volume.
+        parent = base
+        for part in name.parts:
+            with os.scandir(parent) as entries:
+                if not any(entry.name == part for entry in entries):
+                    raise SnapshotError("invalid_path")
+            parent /= part
         metadata = source.stat()
         if not S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
             raise SnapshotError("invalid_path")
