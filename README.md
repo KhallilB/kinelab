@@ -123,6 +123,23 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+## Check a required event in Python
+
+Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_authority.py
+```
+
+The example changes the handoff owner or shifts the event by one tick.
+Either change stops the check even when drift improves. A separate test
+raises one of 100 samples above the limit while the 95th percentile stays
+the same. The check compares every sample with the project’s maximum.
+
+A missing trace gives insufficient evidence. Only a policy that explicitly
+declares the check inapplicable can skip it. A verified trace establishes
+agreement with those event and sampling rules alone.
+
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. MCP tools are unavailable
@@ -130,7 +147,8 @@ for these tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
-| List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
+| Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |

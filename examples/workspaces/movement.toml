@@ -6,3 +6,8 @@ capabilities = ["assets", "timeline", "events", "comparison", "research"]
 id = "contact"
 label = "Heel contact"
 capability = "events"
+
+[[reviews]]
+id = "wrap"
+label = "Did the foot slide during the stop?"
+capability = "comparison"
