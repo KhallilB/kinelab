@@ -271,3 +271,68 @@ summary:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 @media (forced-colors: active) {
   #workspace :is([aria-current="page"], [aria-pressed="true"]) { text-decoration: underline; }
 }
+
+#import {
+  max-width: 51rem;
+  margin-block: 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
+  gap: 1.5rem 3rem;
+}
+#import > * { grid-column: 1; min-width: 0; }
+#import .source {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  padding: 1rem 0;
+  border-block-start: 3px solid var(--cobalt);
+  font-size: .9375rem;
+  color: var(--muted);
+}
+#import .source h2 { color: var(--ink); margin-bottom: .75rem; }
+#import .source dl { margin: 1rem 0; }
+#import .source dt { margin-top: .875rem; }
+#import .source dd { margin: 0; font-weight: 600; color: var(--ink); }
+#import .mapping { display: grid; gap: 1.25rem; margin-bottom: 1.75rem; }
+#import label { display: block; font-weight: 600; margin-bottom: .375rem; }
+#import select, #import button {
+  width: 100%;
+  min-height: 3rem;
+  height: auto;
+  font: inherit;
+  padding: .625rem .875rem;
+  border: 1px solid var(--muted);
+  border-radius: .5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+#import button {
+  font-weight: 650;
+  background: var(--cobalt);
+  color: var(--paper);
+  border-color: currentColor;
+  cursor: pointer;
+}
+#import button:hover { text-decoration: underline; }
+#import .kb-callout { display: block; }
+#import .kb-callout h2 { margin-bottom: .4rem; }
+#import .kb-callout ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+#import a { color: var(--cobalt); text-decoration: underline; }
+#import [aria-invalid] { border: 2px solid var(--amber); }
+#import [id$="-error"] { color: var(--amber); display: block; margin-top: .25rem; }
+#import :focus { outline: 3px solid var(--cobalt); outline-offset: 4px; }
+#import aside { border-top: 1px solid var(--rule); padding-top: 1rem; }
+#import code { display: block; font-size: .875rem; overflow-wrap: anywhere; }
+#import details[open] summary { margin-bottom: .5rem; }
+@media (max-width: 42rem) {
+  #import { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-top: 1.25rem; }
+  #import .source { grid-area: auto; padding-bottom: 0; }
+  #import .source dl { margin: 0; }
+  #import .source dt, #import .source dd { display: inline; margin-right: .5rem; }
+  #import .source dd::after { content: ""; display: block; }
+}
+#import [value="edit"] {
+  margin-top: .5rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--cobalt);
+}

@@ -26,6 +26,8 @@ MODULES = {
     "kinelab/observations.py",
     "kinelab/observed_motion.py",
     "kinelab/context.py",
+    "kinelab/onboarding.py",
+    "kinelab/isolation.py",
     "kinelab/pairing.py",
     "kinelab/pool.py",
     "kinelab/preview.py",
@@ -33,11 +35,13 @@ MODULES = {
     "kinelab/publication.py",
     "kinelab/quality.py",
     "kinelab/receipt.py",
+    "kinelab/review_form.py",
     "kinelab/review_page.py",
     "kinelab/summary.py",
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
     "kinelab/workspace_view.py",
+    "kinelab/recording.py",
     "kinelab/snapshot.py",
 }
 

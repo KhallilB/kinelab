@@ -191,7 +191,54 @@ and returns 3/4 meter at 1/20 second. No converted file is saved.
 If the columns or profile changed, keep the original and review the new mapping
 before approving another digest.
 
+## Correct a mapping in your browser
+
+From the checkout, try the distance example in a trusted local folder.
+The form uses the [optional KBUI styles](examples/locomotion-demo/#view-the-report)
+and Kinelab's stylesheet. It works without JavaScript.
+
+```sh
+mkdir -p .local/imports
+uv run --locked python examples/import_sample.py --store .local/imports
+```
+
+Open the printed loopback address. Leave the unit blank and choose
+**Preview import**. Follow the error link, choose **Centimetres (cm)**,
+then preview again. Check the conversion and choose **Save import**.
+
+The receipt stays in `.local/imports/.imports-study/`. A repeat confirmation
+checks the existing receipt. If the save is uncertain, choose **Check saved
+import**. If a file changed, get it approved and preview again.
+
+This example accepts just the sample CSV and its approved mapping. Use it on
+a trusted, single-user machine. The session holds the last saved selection.
+Press Ctrl+C to stop the server. The receipt remains in the local folder.
+
 ## Save an imported observation
+
+With `kinelab` on your path, run this in an empty directory.
+
+```sh
+kinelab ingest --demo
+```
+
+Check the two rows, centimetres to metres and 1/60 second per tick. Run the
+last line to save the import. The same confirmation returns the same ID.
+The receipt stays in `.imports-demo/` in the current directory. Add `--json`
+for scripts. A preview writes nothing.
+
+From the checkout, try a file and an operator-approved mapping.
+
+```sh
+uv run --locked kinelab ingest examples/csv-preview/distance.csv \
+  --profile examples/csv-preview/distance.toml --project study --split demo \
+  --source measurements --mapping profile --policy examples/csv-preview/import.json
+```
+
+Review the conversion before adding `--apply` with the displayed ID.
+Use a trusted policy for the project and both file digests. If a file changes,
+get the new inputs approved and preview again. Use the same stable local
+directory for both steps. You can choose it with `--store`.
 
 A Python host can keep a mapped row with its original file and mapping digests.
 The synthetic example saves row 2, clip `001`, at 1/15 second with a stride
@@ -302,6 +349,37 @@ The Python host must check the caller and study stage, then supply verified
 evidence for the exact project, recording revision and interval. A rater
 without diagnostic access gets no event text.
 
+## Inspect the handoff in Rerun
+
+From the checkout, export a second synthetic window to a new local file.
+This example includes a recorded sample after the exchange, then a gap.
+
+```sh
+uv run --locked --extra recording python - <<'SAMPLE'
+from pathlib import Path
+from kinelab.recording import export_recording
+from kinelab.test_recording import synthetic_recording
+
+sample = synthetic_recording()
+result = export_recording(
+    sample.events.window, Path("exchange.rrd"), first_sample=7,
+    can_inspect=lambda window: window == sample.events.window,
+    load=lambda window: sample,
+)
+print(result.event_text)
+SAMPLE
+```
+
+Use a separate local profile with analytics disabled before opening the file
+in Rerun 0.47.0. Choose `displayed_sample` and pause at 8. The receiver grips
+at source tick 4, 2/15 second. The chart shows 6.5 N against a 5 N limit.
+Step to 9 for the next recorded pose and 10 for a gap. The chart keeps the
+whole series in view. Read the sample text for the current value.
+
+The viewer is optional. Use the plain text example above without it.
+A host must authorize diagnostic access before loading and again before
+saving. Use a trusted local folder. Existing recordings stay unchanged.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -353,6 +431,23 @@ clearance. A missing observation needs more evidence. A failed reading
 exceeds the project's limit. Check units before comparing values.
 Kinelab does not infer poses or choose thresholds for you.
 
+## Count lines in a restricted preview
+
+On macOS you can count newline bytes in one admitted synthetic input.
+Pass your current admission gate, preview inventory and trusted byte reader
+to `kinelab.isolation.count_lines(admission, inventory, reader)`.
+For example, the bytes `b"a\nb\n"` return 2.
+
+The host checks the inventory and copies the approved bytes into a temporary
+folder. Only the fixed system line counter runs under the macOS sandbox.
+It can read the copy and write in a disposable output folder. The Python
+host, policy, reader and system binaries remain trusted. This example
+doesn't run third-party code or authorize private jobs.
+
+If sandbox-exec is absent or the profile fails, you get
+`isolation_unavailable`. Check the macOS runtime before retrying.
+There's no unrestricted fallback.
+
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. Only saved comparison
@@ -360,15 +455,17 @@ summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` | Choose a trusted launch file | `list_changed` — restart from the first page |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
-| Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
+| Save an import | [Local form](#correct-a-mapping-in-your-browser) or `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
