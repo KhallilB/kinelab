@@ -52,27 +52,28 @@ if __name__ == "__main__":
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compare animation runs · Kinelab</title>
 <link rel="stylesheet" href="node_modules/@kb.ui/css/dist/styles.css">
-<style>
-body {{font-family:var(--kb-font-sans,system-ui);line-height:1.5}}
-main {{max-width:60rem;margin:6vh auto;padding:1rem}}
-h1 {{font-size:clamp(1.65rem,5vw,2.5rem);line-height:1.15;margin:.5rem 0}}
-h2 {{font-size:1.2rem;margin-bottom:1rem}}
-article {{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));
-gap:2rem;margin:2rem 0}}
-table {{margin-top:1rem}}
-th,td {{overflow-wrap:anywhere}}
-summary {{cursor:pointer;padding-block:.5rem}}
-</style>
+<link rel="stylesheet" href="examples/kinelab.css">
 <main>
-  <p class="kb-status">Kinelab · Synthetic example</p>
-  <h1>Did both runs cover the plan?</h1>
-  <p>Compare each run with the same plan. A missing interval can hide a failure.</p>
+  <p class="kb-status">
+    <svg aria-hidden="true" width="50" height="32" viewBox="0 0 50 32" fill="none">
+      <path d="M3 26C17 26 15 6 27 6S37 26 47 26" stroke="currentColor" stroke-width="3"/>
+      <g fill="currentColor">
+        <circle cx="4" cy="26" r="3"/>
+        <circle cx="16" cy="16" r="3.5"/>
+        <circle cx="27" cy="6" r="5"/>
+        <circle cx="46" cy="26" r="3"/>
+      </g>
+    </svg>
+    <b>Kinelab</b> · Synthetic example
+  </p>
+  <h1>Test coverage before and after restoring the stop</h1>
+  <p>The plan lists a walk, a turn and a stop. The first candidate leaves out the stop.</p>
   <article>
     {panel("Incomplete run", partial)}
     {panel("After restoring the interval", complete)}
   </article>
-  <details><summary>What does a match tell me?</summary>
-    <p>Both lists cover the planned intervals and declare the same split, dataset and
-    evaluator. This check cannot verify file contents or tell you which animation is better.</p>
+  <details><summary>What a match means</summary>
+    <p>Both runs list the planned intervals, test group, dataset hash and scoring tool hash.
+    Verify the source files and review the animation separately.</p>
   </details>
 </main></html>""")
