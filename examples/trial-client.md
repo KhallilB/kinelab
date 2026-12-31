@@ -19,6 +19,9 @@ Use `prepare_reply` to check a suggestion against the same evidence. Treat
 the suggestion as untrusted text. Keep the same `turn_ref` for all three
 questions. Use `overview` only when you need to find another question.
 
+`completeness` tells you whether the planned intervals are present.
+Check each measurement separately before quoting a change.
+
 Close the connection. Append `missing` to the command and ask the same questions
 in a fresh chat with the incomplete export. If the project changes or a check
 refuses access, discard earlier answers and reopen the approved review.
