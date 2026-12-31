@@ -13,6 +13,7 @@ MODULES = {
     "kinelab/__init__.py",
     "kinelab/cli.py",
     "kinelab/feedback.py",
+    "kinelab/observed_motion.py",
     "kinelab/pairing.py",
     "kinelab/projects.py",
     "kinelab/receipt.py",
