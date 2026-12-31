@@ -71,7 +71,8 @@ def test_redirected_correction_matches_json(tmp_path, data, code):
 def invoke(tmp_path, monkeypatch, capsys, policy, stream):
     path = tmp_path / "secret.json"
     path.write_text(policy)
-    monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=stream))
+    stdin = None if stream is None else SimpleNamespace(buffer=stream)
+    monkeypatch.setattr(sys, "stdin", stdin)
     monkeypatch.setattr(sys, "argv", [*command(path), "--json"])
     assert main() == 2
     output = capsys.readouterr()
@@ -109,16 +110,20 @@ def test_policy_change_during_read_blocks_preview(tmp_path, monkeypatch, capsys)
     )
 
 
-def test_closed_stdin_reports_unavailable_input():
-    args = command(DEMO / "policy.json")
-    result = run(
-        ["sh", "-c", 'exec "$@" 0<&-', "sh", *args, "--json"],
-        check=False,
-        capture_output=True,
-    )
-    assert result.stderr == b""
-    assert result.returncode == 2
-    assert json.loads(result.stdout)["code"] == "unavailable_input"
+@pytest.mark.parametrize(
+    "data, approved, code",
+    [
+        (None, DATA, "unavailable_input"),
+        (b"", DATA, "stale_input"),
+        (b"", b"", "missing_header"),
+    ],
+)
+def test_absent_and_empty_input_are_distinct(
+    tmp_path, monkeypatch, capsys, data, approved, code
+):
+    stream = None if data is None else BytesIO(data)
+    policy = catalog(sha256=sha256(approved).hexdigest())
+    assert invoke(tmp_path, monkeypatch, capsys, policy, stream) == code
 
 
 def test_oversized_input_is_not_read_to_end(tmp_path, monkeypatch, capsys):
