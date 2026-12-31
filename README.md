@@ -127,6 +127,29 @@ are shared. The host binds one interval and one offset. A blocked
 measurement returns an error with structured guidance and no direction.
 Close the session on an unavailable check or a stale input.
 
+### Count independent recordings in chat
+
+Ask “How many recordings support that change?” Use the grouped timing
+example for the whole conversation. Start one temporary stdio session.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/review_support.py" --serve
+```
+
+1. Call `get_review` and keep its `turn_ref` for this session.
+2. Call `inspect_check` for `coverage`, then for `arrival`. Arrival fell
+   from 3 to 2 minutes at the selected stop. Higher is better here.
+3. Call `inspect_support` with the same turn and `check_id` set to
+   `arrival`. Three paired windows represent two independent recordings.
+   Two windows came from the same recording.
+4. Ask for a next check with `prepare_reply`. Verify the project’s
+   recording assignments against the original trials before drawing a
+   conclusion. A count alone cannot establish significance or cause.
+
+For the terminal result, run `uv run --locked python examples/review_support.py`.
+If access or either run changes, the count is unknown. Reopen with a
+current approval for both runs. Never record an unknown count as zero.
+
 ### Check a suggested explanation
 
 Ask “Did this change come from the recording?” A timing difference alone
@@ -369,6 +392,30 @@ the measurement is accurate.
 For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
+
+## Check a table value
+
+The synthetic draft reports 4 mm of drift. Compare it with the saved result
+before quoting it. Keep each proposed decimal as a string to preserve its
+precision. Use a receipt digest from a separate trusted source.
+
+```sh
+uv run --locked python - <<'PY'
+from pathlib import Path
+from kinelab.citations import ClaimManifest, check_claims
+
+draft = ClaimManifest.model_validate_json(Path("examples/claims.json").read_bytes())
+result = check_claims(
+    draft, Path("examples/verified-run"), approved_project="movement",
+    receipt_sha256="4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864",
+)
+print(result)
+PY
+```
+
+Expect `claim_mismatch` at `table.1`. The run recorded 3 mm. Review the
+source, correct the draft and check again. Nothing was edited or published.
+A match checks the quoted value. It cannot establish a cause.
 
 ## Choose a review question
 
@@ -635,6 +682,22 @@ to controls. Choose whether a zero reference blocks or requires an exact zero.
 Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
+
+## Reopen a blind sequence
+
+Run `uv run --locked python examples/blind_trials.py` to create and reopen
+a temporary study. You see six trials for one rater. Each trial has three
+random tokens. A new demonstration creates fresh tokens.
+
+The example simulates approval and receipt checks. In your host, authenticate
+the rater, verify both runs and pass their IDs and an independently approved
+protocol digest to `assign_trials`. Retain the private store and protocol.
+Give the client only `trials_for` that rater. Keep the seed, filenames,
+source labels and answer key on the server.
+
+The two raters see opposite sides for each source. Each sees the candidate
+on the left three times. Repeated frames count against the reuse cap and
+add no trials. This example collects no responses.
 
 ## Preview an experiment
 
@@ -1008,11 +1071,13 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
 | Identify both runs | [Chat or terminal](#identify-the-runs-behind-the-counts) | MCP `inspect_check` for coverage or `kinelab.tracking` | Allow receipt digests | `runs_unavailable` — request a review with run summaries |
@@ -1031,6 +1096,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
+| Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |

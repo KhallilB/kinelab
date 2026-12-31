@@ -132,6 +132,14 @@ async def _serve(
                 tools.append(status)
             if connection.can_inspect():
                 tools.extend((inspect, reply))
+                if check_id := connection.support_id():
+                    support = tool(
+                        "inspect_support",
+                        "Count independent recordings for this measurement, grouping repeated trials.",
+                        check_fields | {"check_id": {"type": "string", "enum": [check_id]}},
+                    )
+                    support.input_schema["required"] = list(check_fields)
+                    tools.append(support)
         return types.ListToolsResult(tools=tools)
 
     async def call_tool(ctx, params):
@@ -151,6 +159,8 @@ async def _serve(
             result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
             result = job_status(connection, job)
+        elif params.name == "inspect_support" and args.keys() == check_fields.keys():
+            result = connection.inspect_support(**args)
         elif params.name == inspect.name and args.keys() == check_fields.keys():
             result = connection.inspect_check(**args)
         elif params.name == reply.name and args.keys() == reply_fields.keys():
