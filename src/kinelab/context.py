@@ -1,0 +1,282 @@
+"""Read display-safe questions from one host-selected, trusted launch file."""
+
+import json
+import tomllib
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from secrets import token_urlsafe
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, Field, model_validator
+
+from .pairing import Identifier
+from .projects import Selection, resolve_project
+from .summary import _bounded_snapshot, _read
+from .workspace import Key, Review, Workspace
+from .workspace_context import ReviewGrants, workspace_context
+
+_Revision = Annotated[Identifier, Field(max_length=64)]
+_MAX_BYTES = 1024 * 1024
+
+
+class _Evidence(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
+    revision: _Revision
+    sample: int = Field(ge=0, le=2**53 - 1)
+    unit: Literal["tick", "frame"]
+    completeness: Literal["complete", "incomplete"]
+    measurements: list[Key] = Field(max_length=16)
+    checks: list[Key] = Field(max_length=16)
+
+    @model_validator(mode="after")
+    def check_export(self) -> Self:
+        if self.completeness == "incomplete" and (
+            self.measurements or self.checks != ["coverage"]
+        ):
+            raise ValueError("invalid_incomplete_export")
+        return self
+
+
+class _Question(Review):
+    latest: _Revision
+    evidence: list[_Evidence] = Field(max_length=256)
+
+    @model_validator(mode="after")
+    def unique_revisions(self) -> Self:
+        if len({item.revision for item in self.evidence}) != len(self.evidence):
+            raise ValueError("duplicate_revision")
+        return self
+
+
+class _Launch(BaseModel, strict=True, extra="forbid", hide_input_in_errors=True):
+    version: Literal["review-launch-v1"] = Field(alias="schema")
+    registry: str = Field(pattern=r"^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,127}$")
+    project: Key
+    policy_version: _Revision
+    selection: Key
+    permitted_reviews: list[Key] = Field(max_length=256)
+    providers: list[Key] = Field(max_length=16)
+    reviews: list[_Question] = Field(max_length=256)
+
+
+@dataclass(frozen=True)
+class _Scope:
+    registry: Path
+    binding: Selection
+    selection: str
+    reviews: dict[str, _Question]
+
+
+def _load(path: Path) -> _Scope | None:
+    try:
+        data, launch_snapshot = _read(path.parent, path.name, _MAX_BYTES)
+        launch = _Launch.model_validate(tomllib.loads(data.decode()))
+        registry = path.parent / launch.registry
+        registry_snapshot = _bounded_snapshot(path.parent, launch.registry, _MAX_BYTES)
+        selection = resolve_project(
+            registry, {"project": launch.project, "capability": "coverage"}
+        )
+        if selection.policy_version != launch.policy_version:
+            return None
+        workspace = Workspace(
+            schema="workspace-v1",
+            project=launch.project,
+            capabilities=list(dict.fromkeys(q.capability for q in launch.reviews)),
+            reviews=[
+                Review(id=q.id, label=q.label, capability=q.capability) for q in launch.reviews
+            ],
+        )
+        preview = workspace_context(
+            registry,
+            selection,
+            workspace,
+            grants=ReviewGrants(selection, frozenset(launch.permitted_reviews)),
+            providers=set(launch.providers),
+        )
+        for snapshot in (registry_snapshot, launch_snapshot):
+            if _bounded_snapshot(path.parent, snapshot.path, _MAX_BYTES) != snapshot:
+                return None
+        allowed = {review["id"] for review in preview["reviews"]}
+        return _Scope(
+            registry,
+            selection,
+            launch.selection,
+            {q.id: q for q in launch.reviews if q.id in allowed},
+        )
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+class ReviewConnection:
+    """A caller can lose access mid-turn. New grants require a fresh connection."""
+
+    def __init__(self, launch: Path):
+        self._path = launch.absolute()
+        self._initial = _load(self._path)
+        self._pinned = {
+            key: next((e for e in q.evidence if e.revision == q.latest), None)
+            for key, q in (self._initial.reviews.items() if self._initial else ())
+        }
+        self._turn = token_urlsafe(24)
+        self._revoked: set[str] = set()
+
+    def _questions(self) -> dict[str, tuple[_Question, _Evidence | None]] | None:
+        initial = self._initial
+        if initial is None:
+            return None
+        current = _load(self._path)
+        if (
+            current is None
+            or initial.registry != current.registry
+            or initial.binding != current.binding
+            or initial.selection != current.selection
+        ):
+            self._initial = None
+            return None
+        result = {}
+        for key, question in initial.reviews.items():
+            if key in self._revoked:
+                continue
+            now = current.reviews.get(key)
+            pinned = self._pinned[key]
+            if (
+                now is None
+                or now.label != question.label
+                or now.capability != question.capability
+                or (pinned is not None and pinned not in now.evidence)
+            ):
+                self._revoked.add(key)
+                continue
+            result[key] = question, pinned
+        return result
+
+    def get_review(self) -> dict:
+        initial = self._initial
+        questions = self._questions()
+        if not initial or not questions or initial.selection not in questions:
+            return {"status": "unavailable"}
+        question, evidence = questions[initial.selection]
+        if evidence is None:
+            return {"status": "unavailable"}
+        return {
+            "schema": "review-v1",
+            "status": "ready",
+            "project": initial.binding.project,
+            "turn_ref": self._turn,
+            "selection": question.id,
+            "question": question.label,
+            "evidence_revision": evidence.revision,
+            "sample": evidence.sample,
+            "unit": evidence.unit,
+            "completeness": evidence.completeness,
+            "measurements": list(evidence.measurements),
+            "checks": list(evidence.checks),
+        }
+
+    def overview(self, *, status: str | None = None, offset: int = 0, limit: int = 10) -> dict:
+        if (
+            status not in (None, "ready", "blocked")
+            or type(offset) is not int
+            or not 0 <= offset <= 256
+            or type(limit) is not int
+            or not 1 <= limit <= 20
+        ):
+            return {"status": "invalid_request"}
+        initial = self._initial
+        questions = self._questions()
+        if not initial or questions is None:
+            return {"status": "unavailable"}
+        visible = {}
+        # Offsets count the original filtered list even when earlier grants disappear.
+        position = 0
+        for key, evidence in self._pinned.items():
+            blockers = []
+            if evidence is None:
+                blockers.append("missing_evidence")
+            elif evidence.completeness == "incomplete":
+                blockers.append("incomplete_export")
+            state = "blocked" if blockers else "ready"
+            if status is not None and status != state:
+                continue
+            position += 1
+            if key not in questions:
+                continue
+            question = initial.reviews[key]
+            readable = key == initial.selection and evidence is not None
+            visible[position - 1] = {
+                "id": question.id,
+                "label": question.label,
+                "capability": question.capability,
+                "status": state,
+                "blockers": blockers,
+                "actions": ["get_review"] if readable else [],
+            }
+        identity = json.dumps([initial.binding.project, status, list(visible.values())])
+        remaining = [index for index in visible if index >= offset]
+        next_offset = remaining[limit] if len(remaining) > limit else None
+        return {
+            "schema": "overview-v1",
+            "status": "ready",
+            "project": initial.binding.project,
+            "reviews": [visible[i] for i in remaining[:limit]],
+            "next_offset": next_offset,
+            "list_id": sha256(identity.encode()).hexdigest(),
+        }
+
+
+def _screen(page):
+    from html import escape
+
+    from .review_page import _page
+
+    if page["status"] == "list_changed":
+        return _page("Review list changed", "Restart without --offset and --list-id.")
+    if page["status"] != "ready":
+        return _page("Review list unavailable", "Check your access and reconnect.")
+    rows = []
+    for q in page["reviews"]:
+        codes = " · ".join([q["id"], *q["blockers"], *q["actions"]])
+        state = "Ready"
+        if q["blockers"]:
+            state = (
+                "Incomplete export"
+                if "incomplete_export" in q["blockers"]
+                else "No evidence yet"
+            )
+        guidance = "Ask about this question." if q["actions"] else "No check is available here."
+        rows.append(
+            f"<details><summary>{escape(q['label'])} · {state}</summary>"
+            f"<p>{guidance} <code>{escape(codes)}</code></p></details>"
+        )
+    body = "".join(rows) or "<p>No matching questions.</p>"
+    if page["next_offset"] is not None:
+        body += (
+            f"<p>For more, run again with <code>--offset {page['next_offset']} "
+            f"--list-id {page['list_id']}</code>.</p>"
+        )
+    return _page(
+        "Review questions",
+        f"Project {page['project']}. No evidence opened.",
+        f'<div class="questions">{body}</div>',
+    )
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("launch", type=Path)
+    parser.add_argument("--html", action="store_true")
+    parser.add_argument("--status", choices=["ready", "blocked"])
+    parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--list-id")
+    args = vars(parser.parse_args())
+    list_id = args.pop("list_id")
+    screen = args.pop("html")
+    data = ReviewConnection(args.pop("launch")).overview(**args)
+    paging = args["offset"] or list_id is not None
+    if data["status"] == "ready" and paging and list_id != data["list_id"]:
+        data = {"status": "list_changed"}
+    print(_screen(data) if screen else json.dumps(data))
+    raise SystemExit(0 if data["status"] == "ready" else 2)

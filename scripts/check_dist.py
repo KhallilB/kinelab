@@ -25,6 +25,7 @@ MODULES = {
     "kinelab/mcp.py",
     "kinelab/observations.py",
     "kinelab/observed_motion.py",
+    "kinelab/context.py",
     "kinelab/onboarding.py",
     "kinelab/isolation.py",
     "kinelab/pairing.py",
