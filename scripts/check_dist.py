@@ -36,6 +36,7 @@ MODULES = {
     "kinelab/job_status.py",
     "kinelab/pairing.py",
     "kinelab/parquet.py",
+    "kinelab/mining.py",
     "kinelab/pool.py",
     "kinelab/preview.py",
     "kinelab/projects.py",
