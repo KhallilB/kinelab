@@ -55,6 +55,15 @@ def publish_receipt(
     receipt = parse_receipt(source)
     resolve_receipt(receipt, project_root, approved_project=approved_project)
     destination = _receipt_path(directory, receipt.run_id)
+    return _publish(
+        destination, receipt.model_dump_json().encode("utf-8"), conflict="run_exists"
+    )
+
+
+def _publish(destination: Path, payload: bytes, *, conflict: str) -> Path:
+    if os.name != "posix":
+        raise PublicationError("store_unavailable")
+    directory = destination.parent
     linked = False
     try:
         directory.mkdir(mode=0o700, exist_ok=True)
@@ -63,16 +72,16 @@ def publish_receipt(
         with TemporaryDirectory(prefix=".staging-", dir=directory) as staging:
             pending = Path(staging) / "receipt.json"
             with pending.open("wb") as stream:
-                stream.write(receipt.model_dump_json().encode("utf-8"))
+                stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
             try:
                 os.link(pending, destination)
             except FileExistsError:
-                raise PublicationError("run_exists") from None
+                raise PublicationError(conflict) from None
             linked = True
         _sync_directory(directory)
-        _sync_directory(store)
+        _sync_directory(directory.parent)
     except OSError:
         code = "publication_unconfirmed" if linked else "store_unavailable"
         raise PublicationError(code) from None

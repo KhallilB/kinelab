@@ -81,6 +81,30 @@ Add `--json` for the decision, reason and next step. The summary omits
 file paths and source IDs. A match exits with 0. A blocked or stale
 comparison exits with 1. Missing, invalid or denied input exits with 2.
 
+### Ask a local MCP client for the same counts
+
+The host chooses a trusted catalog and one comparison. From the repository
+root, install the optional transport and check the same selection in the CLI.
+
+```sh
+uv sync --locked --extra mcp
+.venv/bin/kinelab summary partial --catalog examples/verified-run/comparisons.toml --json
+```
+
+The sample exits with 1 because the candidate is missing one interval and
+has one extra. If you have MCP Inspector, try a temporary stdio connection.
+
+```sh
+mcp-inspector --cli --method tools/call --tool-name comparison_summary -- \
+  "$PWD/.venv/bin/python" -m kinelab.mcp \
+  --catalog "$PWD/examples/verified-run/comparisons.toml" --alias partial
+```
+
+The only tool takes no arguments. It repeats the coverage check on each call.
+The server reserves stdout for protocol messages. It offers no resources,
+prompts or write actions. Reconnect after an initial refusal or a change to
+the approved catalog or access. The core CLI works without the extra.
+
 ## Verify a saved result
 
 From the repository root, check the [synthetic stop](examples/verified-run/).
@@ -125,6 +149,24 @@ The preview counts one row. In Python, `replay_mapping` preserves ID `001`
 and returns 3/4 meter at 1/20 second. No converted file is saved.
 If the columns or profile changed, keep the original and review the new mapping
 before approving another digest.
+
+## Save an imported observation
+
+A Python host can keep a mapped row with its original file and mapping digests.
+The synthetic example saves row 2, clip `001`, at 1/15 second with a stride
+of 3/4 metre. Run it from the checkout.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_ingest.py
+```
+
+Use `Admission.approve` for exactly the source and mapping with purpose
+`import`. Pass the current host project separately to `preview_import` and
+`publish_import`. Keep the reader, policy and local store stable during each call.
+
+Publication checks both files again. If either changed, review a new preview.
+Each import stays separate from executed runs. A supplied engine revision
+is a label and leaves execution unverified.
 
 ## Preview an approved CSV
 
@@ -182,6 +224,23 @@ No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
 
+## Find a motion error without a viewer
+
+From the checkout, print the synthetic handoff with a screen reader or
+search the text for `Above maximum`.
+
+```sh
+uv run --locked python src/kinelab/test_event_list.py
+```
+
+At sample 8, the receiver's grip force exceeds 5 N. The giver releases at
+the same instant, 2/15 second. Sample 9 falls between recorded observations.
+It has no source tick and reports neither action.
+
+The Python host must check the caller and study stage, then supply verified
+evidence for the exact project, recording revision and interval. A rater
+without diagnostic access gets no event text.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -198,6 +257,24 @@ the same. The check compares every sample with the project’s maximum.
 A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
+
+## Count training examples before mining
+
+Use `TrainingPool.freeze` in Python to count distinct usable windows per
+action family. The synthetic example asks for two turns and three walks.
+One turn passes, one repeats and one fails quality. No walks were supplied.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_pool.py
+```
+
+The host supplies a stable policy, a digest reader and a recording group for
+every source. Put aliases on the same frame axis before counting them.
+The check rejects split conflicts and unauthorized ancestry before reading.
+
+A shortage returns counts without an inventory and keeps the previous approval.
+On success, save the inventory with `model_dump_json()` and keep its
+`fingerprint` separately. Recheck permissions before using any recording.
 
 ## Check every participant in a recording
 
@@ -217,15 +294,19 @@ Kinelab does not infer poses or choose thresholds for you.
 
 ## Which interface can I use?
 
-Add `--json` to Kinelab commands for scripts. MCP tools are unavailable
-for these tasks. The sample report shows fixed examples.
+Add `--json` to Kinelab commands for scripts. Only saved comparison
+summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
+| Save an import | Python only | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
