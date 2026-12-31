@@ -3,7 +3,7 @@
 import json
 import tomllib
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
@@ -16,6 +16,7 @@ from .decision_view import DecisionRow, decision_view
 from .pairing import Identifier
 from .projects import Selection, resolve_project
 from .review_brief import Resume
+from .review_support import SourceSupport
 from .summary import _bounded_snapshot, _read, pin_comparison_evidence
 from .tracking import COVERAGE_LIMITATION, run_summaries
 from .workspace import Key, Review, Workspace
@@ -81,6 +82,7 @@ class MeasurementReview:
     window_id: str
     offset_seconds: Fraction
     inputs: dict
+    support: SourceSupport | None = None
 
 
 @dataclass(frozen=True)
@@ -191,11 +193,13 @@ class ReviewConnection:
         if (
             scope.launch_sha256 != sha256(source.launch).hexdigest()
             or scope.binding.project != plan.project
-            or plan.coverage.windows != {source.window_id}
-            or any(
-                s.interval_id != source.window_id or s.seconds != source.offset_seconds
-                for s in preview.choices.samples
+            or source.window_id not in plan.coverage.windows
+            or (
+                len(plan.coverage.windows) != 1
+                and (not source.support or self._resume or source.window_id != scope.selection)
             )
+            or {s.interval_id for s in preview.choices.samples} != plan.coverage.windows
+            or any(s.seconds != source.offset_seconds for s in preview.choices.samples)
             or any(
                 export is None or export.seconds != (source.offset_seconds,)
                 for export in (preview.baseline, preview.candidate)
@@ -215,7 +219,7 @@ class ReviewConnection:
                     break
             else:
                 return None
-        return deepcopy(source)
+        return replace(source, inputs=deepcopy(source.inputs))
 
     def inspection_ids(self) -> list[str]:
         if not self._coverage:
@@ -320,6 +324,53 @@ class ReviewConnection:
             )
         return review
 
+    def support_id(self) -> str | None:
+        binding = self._measurements
+        if binding and binding.support and not self._resume:
+            check_id = binding.support.grouping.check_id
+            if check_id != "coverage" and check_id in self.inspection_ids():
+                return check_id
+        return None
+
+    def inspect_support(self, *, turn_ref: str, check_id: str) -> dict:
+        unknown = {
+            "status": "unavailable",
+            "code": "support_unknown",
+            "next_step": "Reopen the review and verify the approved recording groups for both runs.",
+        }
+        binding = self._measurements
+        if (
+            turn_ref != self._turn
+            or not binding
+            or not binding.support
+            or not check_id
+            or check_id != self.support_id()
+            or not self.can_inspect()
+        ):
+            return unknown
+        inputs = binding.inputs
+        count = binding.support.count(inputs["plan"], inputs["baseline"], inputs["candidate"])
+        if count is None:
+            return unknown
+        check = self.inspect_check(turn_ref=turn_ref, check_id=check_id)
+        if (
+            check.get("schema") != "review-measurement-v1"
+            or check["status"] != "ready"
+            or not binding.support.allowed()
+        ):
+            return unknown
+        return {
+            "schema": "review-support-v1",
+            "status": "ready",
+            "turn_ref": turn_ref,
+            "check_id": check_id,
+            "evidence_revision": check["evidence_revision"],
+            "paired_windows": len(inputs["plan"].coverage.windows),
+            "independent_recordings": count,
+            "limitation": "Repeat trials count once per approved recording. This count cannot establish significance or cause.",
+            "next_step": "Check the recording assignments against the original trials.",
+        }
+
     def can_inspect(self) -> bool:
         return self._coverage is not None and self.get_review()["status"] == "ready"
 
@@ -367,11 +418,18 @@ class ReviewConnection:
         if not binding or binding.inputs["evidence"] != evidence:
             return unavailable
         view = decision_view(**(binding.inputs | {"evidence": evidence}))
-        row = next((r for r in view.rows if r.metric_id == check_id), None)
-        if not row or row.window_id != binding.window_id or not self.can_inspect():
+        row = next(
+            (
+                r
+                for r in view.rows
+                if r.metric_id == check_id and r.window_id == binding.window_id
+            ),
+            None,
+        )
+        if not row or not self.can_inspect():
             return unavailable
         code, next_step = view.code, view.next_step
-        if self._resume and view.status == "review":
+        if (self._resume or binding.support) and view.status == "review":
             if row.change == "unchanged":
                 code, next_step = "unchanged", "Review the planned intervals."
             else:
