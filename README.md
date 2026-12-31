@@ -130,7 +130,7 @@ for these tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
-| List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
+| List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |

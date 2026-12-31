@@ -25,6 +25,7 @@ MODULES = {
     "kinelab/review_page.py",
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
+    "kinelab/workspace_view.py",
     "kinelab/snapshot.py",
 }
 
