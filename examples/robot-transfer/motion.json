@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "source_id": "synthetic-robot-sensor",
+    "recording_id": "robot-handoff",
+    "interval_id": "stop",
+    "coordinate_frame": {
+      "frame_id": "robot-base",
+      "origin": "mount",
+      "axes": ["forward", "left", "up"],
+      "handedness": "right",
+      "length_unit": "mm"
+    },
+    "action": {"kind": "handoff", "actor_id": "arm"},
+    "metrics": [{"metric_id": "grip_force", "unit": "N"}]
+  },
+  "timebase": {"numerator": 1, "denominator": 1000},
+  "start_tick": 8,
+  "end_tick": 12,
+  "events": [
+    {"event_id": "grip", "tick": 9},
+    {"event_id": "release", "tick": 11}
+  ]
+}

@@ -85,15 +85,40 @@ to explore four questions about the movement project. Choose the missing
 interval question and use the files above to check the answer. The page
 shows instructions and leaves your files unchanged.
 
+## Preview an approved CSV
+
+From the repository root, check the [two-row sample](examples/csv-preview/).
+
+```sh
+uv run --locked kinelab preview-csv \
+  --policy examples/csv-preview/policy.json --source measurements --split demo \
+  < examples/csv-preview/measurements.csv
+```
+
+Expect two distinct interval IDs. The preview keeps `001` and `1` separate.
+It checks every row, summarizes up to five and saves nothing. It suggests
+columns without interpreting values, units or timing.
+
+Use a trusted operator’s catalog and an approved UTF-8 CSV. The catalog must
+list the source, digest, split, participants and preview permission. Keep
+the catalog separate from the export. Only sources without parents are
+supported. The catalog limit is 1 MiB and the CSV limit is 8 MiB.
+
+The header needs `interval_id`, `metric_id` and `value`. The `unit` column is
+optional. Row 1 is the header. A quoted record spanning lines counts as
+one row. Correct the named field and get the revised file approved before
+retrying. A preview exits 0. A refusal exits 2.
+
 ## Which interface can I use?
 
-Add `--json` to each command for scripts. MCP tools are unavailable for all
-three tasks. The sample report shows fixed examples.
+Add `--json` to each command for scripts. MCP tools are unavailable
+for these tasks. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
 | List reviews | Offline questions or terminal preview | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
+| Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
 [Contribute to Kinelab](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [Apache-2.0](LICENSE)
