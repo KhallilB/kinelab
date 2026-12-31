@@ -165,12 +165,22 @@ def _require_unchanged(root: Path, snapshot: Snapshot, limit: int, code: str) ->
         raise _Refusal(code)
 
 
-def pin_comparison(catalog: Path, alias: str) -> Callable[[], ComparisonSummary]:
+def pin_comparison(
+    catalog: Path, alias: str, *, review: tuple[Path, Selection] | None = None
+) -> Callable[[], ComparisonSummary]:
     """A new grant or catalog requires a new connection."""
     try:
         entry, snapshot = _entry(catalog, alias)
+        if review is not None:
+            registry, binding = review
+            if catalog.parent / entry.registry != registry or entry.project != binding.project:
+                raise _Refusal("project_denied")
         selected = _select(catalog.parent, entry)
+        if review is not None and selected != binding:
+            raise _Refusal("project_changed")
     except _Refusal as error:
+        if review is not None:
+            raise PermissionError("unavailable") from None
         return partial(_refusal, str(error))
     return partial(comparison_summary, catalog, alias, pin=(snapshot, selected))
 

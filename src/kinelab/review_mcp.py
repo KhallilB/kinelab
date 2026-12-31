@@ -36,6 +36,12 @@ async def serve(launch: Path) -> None:
 
     overview = tool("overview", "List permitted questions without opening one.", FILTERS)
     review = tool("get_review", "Read the question fixed at launch.", {})
+    inspect = tool(
+        "inspect_check",
+        "Check interval coverage using the turn_ref returned by get_review.",
+        {"turn_ref": {"type": "string"}, "check_id": {"type": "string", "enum": ["coverage"]}},
+    )
+    inspect.input_schema["required"] = ["turn_ref", "check_id"]
     resource = types.Resource(name="Current review", uri=URI, mime_type="application/json")
     prompt = types.Prompt(name="review_moment", arguments=[])
 
@@ -46,6 +52,8 @@ async def serve(launch: Path) -> None:
         tools = [overview] if connection.overview(limit=1)["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if connection.can_inspect():
+                tools.append(inspect)
         return types.ListToolsResult(tools=tools)
 
     async def call_tool(ctx, params):
@@ -53,6 +61,8 @@ async def serve(launch: Path) -> None:
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = connection.get_review()
+        elif params.name == inspect.name and args.keys() == {"turn_ref", "check_id"}:
+            result = connection.inspect_check(**args)
         elif (
             params.name == overview.name
             and args.keys() <= FILTERS.keys()
