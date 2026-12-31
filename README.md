@@ -150,6 +150,24 @@ optional. Row 1 is the header. A quoted record spanning lines counts as
 one row. Correct the named field and get the revised file approved before
 retrying. A preview exits 0. A refusal exits 2.
 
+## Check a study sample before assigning trials
+
+Run the synthetic checks from the checkout. One example needs another
+stop and two matching controls. The check lists both shortages without
+assigning a trial.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_balance.py
+```
+
+Use `check_balance` with a fixed roster, quotas by role and action, a reuse
+cap and tolerances for the mean and population standard deviation relative
+to controls. Choose whether a zero reference blocks or requires an exact zero.
+
+Supply original recording digests. Changing a label cannot create a new
+source. Repeats count against the cap. Sharing a source across groups or
+strata blocks the sample even when repeats are allowed.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -210,6 +228,7 @@ for these tasks. The sample report shows fixed examples.
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Preview an experiment | Terminal | `python examples/preview.py` | Review the proposed work | `stale_plan` — preview again and review the changes |
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
