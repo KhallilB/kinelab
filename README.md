@@ -409,6 +409,23 @@ clearance. A missing observation needs more evidence. A failed reading
 exceeds the project's limit. Check units before comparing values.
 Kinelab does not infer poses or choose thresholds for you.
 
+## Count lines in a restricted preview
+
+On macOS you can count newline bytes in one admitted synthetic input.
+Pass your current admission gate, preview inventory and trusted byte reader
+to `kinelab.isolation.count_lines(admission, inventory, reader)`.
+For example, the bytes `b"a\nb\n"` return 2.
+
+The host checks the inventory and copies the approved bytes into a temporary
+folder. Only the fixed system line counter runs under the macOS sandbox.
+It can read the copy and write in a disposable output folder. The Python
+host, policy, reader and system binaries remain trusted. This example
+doesn't run third-party code or authorize private jobs.
+
+If sandbox-exec is absent or the profile fails, you get
+`isolation_unavailable`. Check the macOS runtime before retrying.
+There's no unrestricted fallback.
+
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. Only saved comparison
@@ -416,6 +433,7 @@ summaries are available over MCP. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
+| Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
