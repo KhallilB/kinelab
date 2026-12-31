@@ -926,6 +926,26 @@ approved participants. Keep the original file and verify its receipt.
 Apply the quality and eligibility checks before training. An unsupported
 host stops with `isolation_unavailable`.
 
+## Resume a synthetic fit
+
+Run `uv run --locked python examples/training_resume.py`. The example
+fits a line to a growing series on the CPU. It saves the first step,
+opens that checkpoint and resumes at step two. You should see three
+losses and `"matched": true`. The final checkpoint matches the one from
+an uninterrupted run. Both temporary directories disappear on exit.
+
+For each run, give `train_step` a dedicated local POSIX directory and
+retain the last returned reference separately. Keep the directory and
+its attempt markers together. Bind the approved recipe to your trainer,
+data providers and CPU slot. The host must keep permissions and inputs
+stable during each operation. Use `inspect_checkpoint` for a read-only
+check of the saved state and its parents.
+
+A changed source, split, mask or model needs a new approved run. Keep
+the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
+check whether the trainer ran and account for the cost before starting
+a new run. Retrying that step will stop at the saved attempt marker.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -982,6 +1002,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
+| Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
