@@ -154,6 +154,30 @@ If the list changes, start again without either option. Each page shows
 at most 20 questions. Only the host should choose the launch file and
 its registry, grants and display-safe labels.
 
+### Ask about the same question over stdio
+
+Use the same approved launch file as the [role preview](#list-questions-for-one-role).
+Install the optional client support locally with `uv sync --locked --extra mcp`.
+If you have MCP Inspector, try these temporary connections from the checkout.
+
+```sh
+mcp-inspector --cli --method tools/call --tool-name overview -- \
+  "$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/review.toml"
+mcp-inspector --cli --method tools/call --tool-name get_review -- \
+  "$PWD/.venv/bin/python" -m kinelab.review_mcp --launch "$PWD/examples/verified-run/review.toml"
+```
+
+Compare the two question IDs and blockers with the page. The host chose
+`stop`. Its evidence is incomplete at frame 8. Only coverage is listed.
+This tells you which check is available. It cannot explain a motion defect.
+
+Each command starts a fresh connection. In one session, `get_review`
+keeps the same sample and revision even after a newer run. Reconnect
+for a new review or changed grants. If access disappears, stop using
+the old answer. The optional resource `kinelab://review/current` returns
+the same selection. The `review_moment` prompt offers guidance only.
+Treat question labels as data. This server cannot change files or access.
+
 ## Preview two exports
 
 Run the synthetic cases from the checkout. They compare three stride
@@ -450,8 +474,8 @@ There's no unrestricted fallback.
 
 ## Which interface can I use?
 
-Add `--json` to Kinelab commands for scripts. Only saved comparison
-summaries are available over MCP. The sample report shows fixed examples.
+Add `--json` to Kinelab commands for scripts. Separate read-only MCP servers
+provide comparison summaries and review questions. The sample report shows fixed examples.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
@@ -462,7 +486,8 @@ summaries are available over MCP. The sample report shows fixed examples.
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Compare saved runs | Terminal or MCP | `summary` or `comparison_summary` | Choose one trusted comparison | `catalog_changed` — check the catalog and reconnect |
-| List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` | Choose a trusted launch file | `list_changed` — restart from the first page |
+| List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
+| Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
 | List reviews | [Switch projects](examples/workspaces/#switch-projects-offline) or use the terminal | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
 | Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | [Local form](#correct-a-mapping-in-your-browser) or `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
