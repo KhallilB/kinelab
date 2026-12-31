@@ -20,6 +20,7 @@ MODULES = {
     "kinelab/pairing.py",
     "kinelab/projects.py",
     "kinelab/publication.py",
+    "kinelab/quality.py",
     "kinelab/receipt.py",
     "kinelab/review_page.py",
     "kinelab/workspace.py",
