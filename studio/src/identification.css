@@ -1,0 +1,3 @@
+#study .frames { margin: 0; padding: .45rem; line-height: 1.5; }
+#study canvas { max-height: 34vh; }
+main [role=status] { max-width: none; }

@@ -53,3 +53,6 @@ node_modules/
 *.pth
 /report.html
 /workspace.html
+
+/contact.html
+/note.html

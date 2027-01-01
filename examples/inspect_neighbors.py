@@ -1,4 +1,4 @@
-"""Inspect the synthetic contact in a temporary chat or a local recording."""
+"""Inspect the synthetic contact in a temporary chat or a local contact sheet."""
 
 import argparse
 import asyncio
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from kinelab.context import ReviewConnection
 from kinelab.event_list import Diagnostic, DisplayedSample, EventList, ObservedAction, WindowRef
-from kinelab.inspection_pack import Comparison, Estimate, Inspection, Track
+from kinelab.inspection_pack import Comparison, Estimate, Inspection, Track, contact_sheet
 from kinelab.layer_coverage import LayerClock
 from kinelab.observed_motion import Action, CoordinateFrame, Timebase
 from kinelab.recording import ActorPose, PoseSample, RecordingEvidence, export_recording
@@ -16,9 +16,12 @@ from kinelab.review_mcp import serve
 from kinelab.review_queue import IncidentReview, review_incident
 
 
-def demo(launch, *, gap=False):
+def demo(launch, *, gap=False, timing=False):
     window = WindowRef(
-        project="movement", recording_id="demo", revision="partial", interval_id="stop"
+        project="movement",
+        recording_id="recording-a" if timing else "demo",
+        revision="timing-groups-v1" if timing else "partial",
+        interval_id="stop",
     )
     contact = ObservedAction(
         event_id="contact",
@@ -28,19 +31,34 @@ def demo(launch, *, gap=False):
         ),
     )
     ticks = (7, 8) if gap else (7, 8, 9)
-    events = EventList(
-        window=window,
-        source_timebase=Timebase(numerator=1, denominator=6),
-        samples=tuple(
-            DisplayedSample(
-                displayed_sample=tick,
-                seconds=Fraction(tick, 6),
-                source_tick=tick,
-                actions=(contact,) if tick == 8 else (),
+
+    def samples(offset):
+        def actions(tick):
+            if not timing:
+                return (contact,) if tick == 8 else ()
+            values = (90, 120, 210) if offset else (90, 180, 150)
+            value = Diagnostic(
+                metric_id="arrival",
+                unit="s",
+                value=Fraction(values[tick - 7]),
+                maximum=Fraction(110),
             )
-            for tick in ticks
-        ),
-    )
+            return (contact.model_copy(update={"measurements": (value,)}),)
+
+        return EventList(
+            window=window,
+            source_timebase=Timebase(numerator=1, denominator=6),
+            samples=tuple(
+                DisplayedSample(
+                    displayed_sample=tick,
+                    seconds=Fraction(tick, 6),
+                    source_tick=tick,
+                    actions=actions(tick),
+                )
+                for tick in ticks
+            ),
+        )
+
     frame = CoordinateFrame(
         frame_id="court",
         origin="corner",
@@ -65,7 +83,7 @@ def demo(launch, *, gap=False):
         if not gap:
             observations[9] = {"front": 1} if offset else {"front": 1, "back": 3}
         return Track(
-            recording=RecordingEvidence(frame=frame, events=events, poses=poses),
+            recording=RecordingEvidence(frame=frame, events=samples(offset), poses=poses),
             observations=observations,
         )
 
@@ -85,6 +103,7 @@ def demo(launch, *, gap=False):
             LayerClock(name="back", frames=4, fps=2, offset=0),
         ),
     )
+    events = pack.candidate.recording.events
     source = IncidentReview(
         launch.read_bytes(),
         window,
@@ -99,6 +118,7 @@ def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--serve", action="store_true")
+    modes.add_argument("--sheet", type=Path)
     modes.add_argument("--record", type=Path)
     parser.add_argument("--gap", action="store_true")
     args = parser.parse_args()
@@ -122,6 +142,10 @@ def main():
             )
             print("Saved the candidate recording. Seek to sample 8.")
             return
+        html = contact_sheet(connection, source, turn_ref=turn, event_ref=row["event_ref"])
+        with args.sheet.open("x", encoding="utf-8") as output:
+            output.write(html)
+        print("Saved the contact sheet and text index. Open the HTML file offline.")
     except (ValueError, OSError):
         parser.exit(
             1, "Could not finish. Check access, installed extras and a new output path.\n"

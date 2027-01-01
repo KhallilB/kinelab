@@ -52,3 +52,8 @@ parquet = [
 analysis = [
     "scipy>=1.15,<2",
 ]
+study = [
+    "fastapi==0.170.9",
+    "httpx2==2.18.4",
+    "uvicorn==0.58.0",
+]
