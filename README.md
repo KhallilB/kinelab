@@ -1009,6 +1009,27 @@ the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
 check whether the trainer ran and account for the cost before starting
 a new run. Retrying that step will stop at the saved attempt marker.
 
+## Compare two saved models
+
+Use `compare_models` with a new, dedicated evaluation directory containing
+the `kept` and `candidate` checkpoint stores. Freeze both references, the
+development and validation groups, original recording digests and playback
+digests in a `ReviewPlan`. The host approves its fingerprint and supplies the
+reader, predictor and any required movement evidence. The host must identify
+related recordings and re-encoded copies.
+
+The synthetic reader uses space-separated numeric samples. Compare each
+model with the same noise, untouched input and endpoints. Check each peak
+at both models' worst frames. When the candidate sees future samples,
+include a moving average with the same context. Count independent sources
+separately from repeated noise trials.
+
+Install the `analysis` extra for the statistical check. A missing cohort,
+a required control without a result or a worse peak withholds the
+recommendation. Even `human_review` leaves the kept model unchanged.
+If the attempt stops after reservation, reconcile `evaluation.used`
+before approving another evaluation. Keep the original store intact.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1066,6 +1087,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
+| Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
