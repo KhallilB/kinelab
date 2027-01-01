@@ -20,6 +20,7 @@ MODULES = {
     "kinelab/citations.py",
     "kinelab/cli.py",
     "kinelab/compare_preview.py",
+    "kinelab/controls.py",
     "kinelab/csv_input.py",
     "kinelab/decision_record.py",
     "kinelab/decision_view.py",
