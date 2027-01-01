@@ -76,6 +76,8 @@ def summary(data):
     offer = data["cite_moment"]
     window = offer["window"]
     source, peak = offer["original"], offer["peak"]
+    following = offer["next_sample"]
+    full = following["full_export"]
     support = data["inspect_support"]
     row = data["inspect_check"]["row"]
     clocks = data["inspect_neighbors"]["fps"]
@@ -85,6 +87,12 @@ def summary(data):
         f"{window['project']} · {window['interval_id']} · {window['recording_id']} · {window['revision']} · frame {source['sample']} at {source['seconds']} s",
         f"Arrival · baseline {source['baseline']:g} {source['unit']} · candidate {source['candidate']:g} {source['unit']} · {row['preferred']} preferred.",
         f"{support['paired_windows']} paired windows from {support['independent_recordings']} independent recordings.",
+        (
+            f"Full export · frame {following['sample']} at {following['seconds']} s · "
+            f"baseline {full['baseline']:g} {following['unit']} · "
+            f"candidate {full['candidate']:g} {following['unit']}."
+        ),
+        "Short export · both readings are unknown at that frame.",
         f"Candidate peak {peak['candidate']:g} {peak['unit']} at sample {peak['sample']}.",
         offer["limitation"],
         support["limitation"],

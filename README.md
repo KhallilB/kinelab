@@ -71,9 +71,16 @@ checks. The fixed revision in this example is for its static fixture only.
 
 At sample 8 on recording-a, the arrival reading fell from 180 s to 120 s.
 The change is −60 s. This example prefers a higher value. The sample time
-is 4/3 s. The complete candidate peaks at 210 s on sample 9.
-The shorter export omits that sample. Three paired windows come from two
-independent recordings. These readings alone cannot tell you the cause.
+is 4/3 s. Three paired windows come from two independent recordings.
+These readings alone cannot tell you the cause.
+
+The first answer also checks the following frame. At sample 9 the
+recording clock reads 3/2 s. The full export has arrival readings of
+150 s for the baseline and 210 s for the candidate. The short export
+omits both readings. A missing reading is unknown only in that export.
+The peak happens to fall on sample 9 for this candidate. For other
+recordings use `next_sample` for the next reading and `cite_moment`
+for the peak.
 
 Ask “Is the evidence still current?” The question can be ready while the
 files have changed. Check `evidence.status` before quoting a result.
@@ -608,6 +615,27 @@ the measurement is accurate.
 For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
+
+## Rebuild a cited figure
+
+Check a synthetic figure against a shared decision and its scorecard.
+This test rebuilds two points, 3.2 and 4.6 mm, and compares the SVG
+byte for byte. It also changes a value and a unit separately.
+
+```sh
+uv run --locked pytest -q src/kinelab/test_figures.py
+```
+
+Use the `approved` fixture as a Python example. The host supplies an
+independently approved `FigurePlan` digest, trusted plotting script,
+active review, shared decision and receipt directory to `rebuild_figure`.
+The script runs with your permissions. Temporary output does not sandbox it.
+The example plotter supports one to three short labels on a 0–12 scale.
+
+On `figure_mismatch`, inspect `differences` and keep the original figure.
+Check the script, axes, units and rounding before trying again. Only
+`figure_verified` returns SVG bytes. You decide whether to use them.
+No report is edited. The figure cannot establish the research claim.
 
 ## Check a table value
 
@@ -1565,6 +1593,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Rebuild a figure | [Synthetic plot](#rebuild-a-cited-figure) | Python `rebuild_figure` | Approve the plan and plotter | `figure_mismatch` — check the series and keep the original |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |

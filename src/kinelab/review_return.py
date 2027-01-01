@@ -217,6 +217,11 @@ class Investigation:
         return review
 
     def cite(self, connection: ReviewConnection, turn_ref: str) -> dict:
+        offer = self._citation(connection, turn_ref)
+        offer.pop("next_sample", None)
+        return offer
+
+    def _citation(self, connection, turn_ref):
         try:
             return self._offer(connection, turn_ref)
         except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
@@ -335,6 +340,13 @@ class Investigation:
                 "baseline": row["baseline"],
                 "candidate": row["candidate"],
                 "unit": row["unit"],
+            },
+            "next_sample": {
+                "sample": center + 1,
+                "seconds": str(pack.candidate.recording.events.samples[2].seconds),
+                "unit": row["unit"],
+                "full_export": {"baseline": float(rows[0][2]), "candidate": float(rows[1][2])},
+                "short_export": {"baseline": None, "candidate": None},
             },
             "baseline_peak": {
                 "sample": center - 1 + baseline_peak,
