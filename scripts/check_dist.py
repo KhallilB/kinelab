@@ -54,6 +54,7 @@ MODULES = {
     "kinelab/pool.py",
     "kinelab/privacy.py",
     "kinelab/preview.py",
+    "kinelab/profile_motion.py",
     "kinelab/projects.py",
     "kinelab/publication.py",
     "kinelab/quality.py",
