@@ -31,6 +31,26 @@ def _check_assignment(db: sqlite3.Connection, study: str, identity: str) -> None
         raise ValueError("assignment_mismatch")
 
 
+def _has_withdrawals(db):
+    return (
+        db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='panel_withdrawals'"
+        ).fetchone()
+        is not None
+    )
+
+
+def _withdrawn(db, study, slot=None):
+    return (
+        _has_withdrawals(db)
+        and db.execute(
+            "SELECT 1 FROM panel_withdrawals WHERE (controls=? OR scored=?) AND (? IS NULL OR slot=?)",
+            (study, study, slot, slot),
+        ).fetchone()
+        is not None
+    )
+
+
 def _initialize(path: Path, study: str, identity: str) -> None:
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -57,11 +77,14 @@ def _progress(
     trials: tuple[dict[str, str], ...],
     rating: _Rating | None,
     check_session: Callable[[], None],
+    slot: int,
 ) -> dict:
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE" if rating else "BEGIN")
         check_session()
         _check_assignment(db, study, identity)
+        if _withdrawn(db, study, slot):
+            raise HTTPException(403, "access_denied")
         saved = dict(
             db.execute(
                 "SELECT trial, choice FROM ratings WHERE study = ? AND rater = ?",
@@ -141,7 +164,14 @@ def rating_app(database: Path, assignments: Assignments, *, port: int = 8000) ->
             raise HTTPException(403, "access_denied")
         try:
             return _progress(
-                database, protocol.study_id, identity, rater, trials, rating, check_session
+                database,
+                protocol.study_id,
+                identity,
+                rater,
+                trials,
+                rating,
+                check_session,
+                protocol.raters.index(rater),
             )
         except (sqlite3.Error, ValueError):
             raise HTTPException(503, "resume_required") from None

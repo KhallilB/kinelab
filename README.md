@@ -1060,6 +1060,37 @@ including regrant. Return `None` during updates. Without that guarantee,
 leave this check disabled. On `cue_unavailable`, recheck the grant and
 recordings. This is an exploratory comparison. It cannot explain a vote.
 
+### Withdraw from a panel
+
+Ask the study owner for a private preview. It lists the purpose, retention
+periods, affected counts and whether a frozen export needs review. Only
+confirm if you want access to end for both rounds. This stops further use
+of the panel. It leaves earlier responses and the original export intact.
+
+The host keeps the identity mapping separate. Bind the participant's
+pseudonym to the approved panel and retention periods in days.
+
+```python
+from kinelab.privacy import Withdrawal
+
+request = Withdrawal(analysis, rater, days, backup_days, current, revision)
+notice = request.preview()
+```
+
+Have `current()` return the independently approved `request.scope`.
+Use a side-effect-free `revision()` that returns a nonnegative integer.
+Advance it atomically on each study or participant permission change,
+including reapproval. Return `None` while updating. Show the notice to the
+participant privately. Only after confirmation call
+`request.withdraw(confirmation=notice.confirmation)`. A changed approval
+or count needs another preview. A prior withdrawal returns its receipt.
+
+Keep the audit record restricted. The owner enforces expiry and restricts
+earlier copies and any unsealed identification responses held elsewhere.
+Reapply withdrawals before reopening a backup. An earlier reader or backup
+can still expose withdrawn responses. If the database and export disagree,
+restore a matching pair and check withdrawals again.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -1566,6 +1597,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
+| Withdraw from a panel | [Study host](#withdraw-from-a-panel) | `Withdrawal` in Python | Participant confirms the notice | `withdrawal_unavailable` — verify both grants and the restored panel |
 | Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
