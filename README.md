@@ -931,6 +931,29 @@ The two raters see opposite sides for each source. Each sees the candidate
 on the left three times. Repeated frames count against the reuse cap and
 add no trials. This example collects no responses.
 
+## Compare two reaches by eye
+
+When you need to judge motion, try this optional synthetic practice study
+from a checkout. Use a WebGL 2 browser on a trusted machine. Anyone on the
+machine can use the same disposable session while the server is running.
+
+```sh
+npm --prefix studio ci --ignore-scripts
+npm --prefix studio run build
+uv run --locked --extra study python examples/blind_host.py
+```
+
+Open http://127.0.0.1:8000/ in one tab. Press **Play**, pause, then choose
+**Reach at 1 s**. Both figures show frame 30. Turn the view or use the
+arrow keys on the slider. Choose **Left** or **Right**, then
+**Finish practice**. Practice records no vote.
+
+On a scored pair, choose a side and press **Save choice**. Wait for the
+confirmed choice. If the reply is lost, use **Check progress** before
+trying again. **Skip and take a break** leaves this pair unanswered.
+**Resume** returns to it. Reloading keeps confirmed votes while the host
+runs. Stop with Ctrl+C to discard the session.
+
 ## Save a blind rating
 
 A local host with the `study` extra can resume a rater's next trial
@@ -1506,6 +1529,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
+| Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
