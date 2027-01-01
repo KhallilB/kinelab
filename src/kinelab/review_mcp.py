@@ -178,12 +178,16 @@ async def _serve(
         "answer_review",
         "Start here for the current timing comparison. If unavailable, report next_step "
         "and use only the offered follow-up. Otherwise read both values, source and count. "
-        "Use turn_ref and follow_up.event_ref with inspect_neighbors to check nearby frames.",
+        "At next_sample compare full_export with short_export. Missing values are unknown "
+        "only in that export. Seconds locate the frame. Use unit for the readings. "
+        "Use turn_ref with cite_moment for timing and peaks. Add follow_up.event_ref "
+        "with inspect_neighbors for positions.",
         {},
     )
     moment = tool(
         "cite_moment",
-        "Cite the approved event at two source times in seconds. Missing measurements are unknown. "
+        "Cite the approved timing. The next sample and peak may differ. "
+        "Missing measurements are unknown only in the affected export. "
         "Only the reviewer can choose to open a frame.",
         {"turn_ref": {"type": "string"}},
     )
@@ -291,7 +295,8 @@ async def _serve(
         ):
             result = inspect_neighbors(connection, inspection, **args)
         elif params.name == moment.name and pending and args.keys() == {"turn_ref"}:
-            result = pending.cite(connection, args["turn_ref"])
+            if not isinstance(pending, Investigation) or pending.inspection is inspection:
+                result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
             result = job_status(connection, job)
         elif params.name == "inspect_support" and args.keys() == check_fields.keys():

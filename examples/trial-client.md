@@ -21,11 +21,16 @@ uv run --locked --extra mcp python examples/investigate.py --serve
    Compare the result with the offline answer. At frame 8 the reading fell
    from 180 s to 120 s. Higher is preferred. The timing alone can't tell
    you why it changed.
-2. Ask “What happened on either side?” Use `review_incident` and
-   `inspect_neighbors`. Compare the recorded layers with the planned ones.
-   A missing reading stays unknown. Open your local sheet, tab to the step
-   link and press Enter. Follow the return link to frame 8.
-3. Switch back to the same chat. Ask “How many recordings support that?”
+2. Ask “What happened one frame later?” Read `next_sample` in the same
+   answer. Frame 9 occurs 3/2 seconds into the recording. The full export
+   shows 150 s for the baseline and 210 s for the candidate. Both readings
+   are unknown in the short export. Use `cite_moment` with the same turn
+   to check the peaks. A peak can occur on another frame.
+3. To check positions, call `inspect_neighbors` with the turn and event
+   from the answer. Compare the recorded layers with the planned ones.
+   Open your local sheet, tab to the step link and press Enter. Follow
+   the return link to frame 8.
+4. Switch back to the same chat. Ask “How many recordings support that?”
    Use `inspect_support` with the same turn and `arrival`. Three paired windows
    come from two recordings. The chat host owns focus and drafts.
    Following a local link makes no model request.
@@ -88,8 +93,8 @@ uv run --locked --extra mcp python examples/investigate.py --serve --decision RE
 Ask “Why did the reviewer stop? Show me the next frame.” Use
 `get_decision` with no arguments. The reviewer marked the comparison
 inconclusive because the review is incomplete. Use `answer_review` on
-the same connection and follow its `inspect_neighbors` suggestion to
-frame 9. The short export lacks that sample.
+the same connection to check both exports at frame 9. For positions,
+follow its `inspect_neighbors` suggestion.
 
 Withdraw sharing from another terminal in the same directory.
 

@@ -71,9 +71,16 @@ checks. The fixed revision in this example is for its static fixture only.
 
 At sample 8 on recording-a, the arrival reading fell from 180 s to 120 s.
 The change is −60 s. This example prefers a higher value. The sample time
-is 4/3 s. The complete candidate peaks at 210 s on sample 9.
-The shorter export omits that sample. Three paired windows come from two
-independent recordings. These readings alone cannot tell you the cause.
+is 4/3 s. Three paired windows come from two independent recordings.
+These readings alone cannot tell you the cause.
+
+The first answer also checks the following frame. At sample 9 the
+recording clock reads 3/2 s. The full export has arrival readings of
+150 s for the baseline and 210 s for the candidate. The short export
+omits both readings. A missing reading is unknown only in that export.
+The peak happens to fall on sample 9 for this candidate. For other
+recordings use `next_sample` for the next reading and `cite_moment`
+for the peak.
 
 Ask “Is the evidence still current?” The question can be ready while the
 files have changed. Check `evidence.status` before quoting a result.
