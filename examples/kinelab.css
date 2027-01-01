@@ -392,3 +392,37 @@ summary:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
   .comparison td span { display: block; color: var(--muted); font-size: .875rem; font-weight: 450; }
   .comparison details { border-block-start: 1px solid var(--rule); }
 }
+
+.frames {
+  margin-block: 1.75rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+}
+.moment {
+  border-top: 3px solid var(--rule);
+  padding-top: .75rem;
+}
+.moment:nth-child(2) { border-color: var(--amber); }
+.moment:nth-child(2) h2 { color: var(--amber); }
+.frames p, .frames h3, .frames summary { font-size: .9375rem; }
+.frames p { margin: .25rem 0 .75rem; color: var(--muted); }
+.frames h3 { margin: .375rem 0; }
+.frames section { display: block; grid-row: auto; }
+.frames svg {
+  display: block;
+  background: color-mix(in srgb, var(--cobalt) 6%, var(--paper));
+}
+.frames details { border-top: 1px solid var(--rule); }
+@media (max-width: 51rem) {
+  .frames { grid-template-columns: 1fr; }
+  .frames .views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+  }
+}
+@media (forced-colors: active) {
+  .frames :is(circle, rect) { fill: CanvasText; }
+}

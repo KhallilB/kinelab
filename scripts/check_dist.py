@@ -11,6 +11,7 @@ VERSION = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"
 ROOT = f"kinelab-{VERSION}"
 MODULES = {
     "kinelab/__init__.py",
+    "kinelab/action_tools.py",
     "kinelab/admission.py",
     "kinelab/assignments.py",
     "kinelab/authority.py",
@@ -20,6 +21,7 @@ MODULES = {
     "kinelab/cli.py",
     "kinelab/compare_preview.py",
     "kinelab/csv_input.py",
+    "kinelab/decision_record.py",
     "kinelab/decision_view.py",
     "kinelab/event_list.py",
     "kinelab/execution.py",
@@ -34,6 +36,7 @@ MODULES = {
     "kinelab/capability.py",
     "kinelab/context.py",
     "kinelab/onboarding.py",
+    "kinelab/inspection_pack.py",
     "kinelab/isolation.py",
     "kinelab/job_status.py",
     "kinelab/pairing.py",
@@ -58,6 +61,7 @@ MODULES = {
     "kinelab/review_page.py",
     "kinelab/summary.py",
     "kinelab/tracking.py",
+    "kinelab/training_run.py",
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
     "kinelab/workspace_view.py",
