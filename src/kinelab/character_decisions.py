@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import contextmanager
+from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, NonNegativeInt, TypeAdapter, field_validator
 
 from .character_cohort import CharacterComparison, Transition
+from .context import ReviewConnection
 from .pairing import Digest, Identifier
 from .publication import PublicationError, _publish
 
@@ -230,4 +232,111 @@ class CharacterDecisions:
                 _require(revision == generation)
                 return item, _neighbors(source, item.transition)
 
-        return read
+        def current():
+            return (
+                _generation(self.revision) == generation and _generation(permission) == approved
+            )
+
+        return _SharedChoice(read, current)
+
+
+@dataclass(frozen=True)
+class _SharedChoice:
+    read: Callable[[], tuple[CharacterDecision, tuple[Transition, ...]]]
+    current: Callable[[], bool]
+
+    def __call__(self):
+        return self.read()
+
+
+@dataclass(frozen=True)
+class CharacterFollowUp:
+    """The host pins one hand comparison and optionally one revocable choice."""
+
+    connection: ReviewConnection
+    variant: str
+    recording: str
+    approved: CharacterComparison
+    source: Callable[[], CharacterComparison]
+    approved_hand: dict
+    hand: Callable[[], dict]
+    shared: _SharedChoice | None
+
+    def __post_init__(self):
+        object.__setattr__(self, "approved_hand", deepcopy(self.approved_hand))
+
+    def _aligned(self, source, review):
+        rows = tuple(
+            row
+            for row in source.transitions
+            if row.citation.recording_id == self.recording and row.citation.point == "hand"
+        )
+        hand = deepcopy(self.approved_hand)
+        _require(self.hand() == hand)
+        positions_by_name = hand["positions_cm"]
+        _require(positions_by_name.keys() == {"original", "turn", "steady"})
+        counts = {}
+        for name, (a, b, c) in positions_by_name.items():
+            _require(all(type(x) is int for x in (a, b, c)))
+            counts[name] = int((b - a) * (c - b) < 0)
+        _require(hand["reversals"] == counts)
+        hand["reversals"] = counts
+        ticks = hand["ticks"]
+        _require(review["sample"] == ticks[1] and review["unit"] == "tick")
+        _require(len(rows) == 2 and len(ticks) == 3)
+        for i, row in enumerate(rows):
+            _require(row.citation.ticks == ticks[i : i + 2] and row.unit == "cm")
+            for name, travel in (("original", row.original), (self.variant, row.draft)):
+                positions = positions_by_name[name]
+                _require(abs(positions[i + 1] - positions[i]) == travel)
+        return rows, hand
+
+    def read(self, connection, turn_ref, *, choice):
+        try:
+            _require(connection is self.connection)
+            review = connection.get_review()
+            _require(review["turn_ref"] == turn_ref)
+            _require(review["project"] == "demo")
+            _require(review["selection"] == f"courier-{self.variant}-{self.recording}")
+            _require(review["evidence_revision"] == self.approved.draft)
+            _require("hand-x" in review["measurements"])
+            source = self.source()
+            _require(source == self.approved and source.character == "courier")
+            _require(source.status == "measured" and source.coverage.status == "matched")
+            rows, hand = self._aligned(source, review)
+            result = {
+                "status": "ready",
+                "turn_ref": turn_ref,
+                "character": source.character,
+                "variant": self.variant,
+                "recording": self.recording,
+                "original": source.original,
+                "draft": source.draft,
+            }
+            _require(connection.get_review() == review)
+            if choice:
+                _require(self.shared is not None)
+                item, neighbors = self.shared()
+                _verify(source, item)
+                _require(
+                    item.transition in rows and neighbors == _neighbors(source, item.transition)
+                )
+                result.update(
+                    choice=item.choice,
+                    note=item.note,
+                    transition=item.transition.model_dump(mode="json"),
+                    neighbors=[row.model_dump(mode="json") for row in neighbors],
+                )
+                _require(connection.get_review() == review)
+                _require(self.shared.current())
+            else:
+                result.update(
+                    ticks=hand["ticks"],
+                    positions_cm=hand["positions_cm"],
+                    reversals=hand["reversals"],
+                    transitions=[row.model_dump(mode="json") for row in rows],
+                )
+            _require(connection.same_turn(turn_ref))
+            return result
+        except Exception:  # noqa: BLE001 - Never forward host errors to chat.
+            return {"status": "unavailable"}
