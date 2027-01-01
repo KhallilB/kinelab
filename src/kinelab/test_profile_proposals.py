@@ -61,7 +61,8 @@ def test_replay_across_cast_slots_preserves_each_source_and_rank(goal, travels):
     for candidate in result.candidates:
         assert candidate.settings == {**host.settings, candidate.control: 1}
         assert candidate.evidence.parent == host.parent.appearance
-        assert candidate.reason
+        direction = "less" if candidate.travel == 6 else "more"
+        assert f"2 cm {direction} than the parent" in candidate.reason
         assert [t.citation.source_id for t in candidate.evidence.transitions] == [
             "source-first",
             "source-first",
@@ -82,6 +83,7 @@ def test_equal_scores_sort_by_control_then_value():
         settings={"width": 0, "style": 0.5},
     )
     result = propose(host, request_proposals(host, "ask-1", "more_travel"))
+    assert all("same as the parent" in item.reason for item in result.candidates)
     assert [(c.control, c.value) for c in result.candidates] == [
         ("style", 0),
         ("style", 1),
