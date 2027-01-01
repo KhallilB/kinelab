@@ -76,9 +76,10 @@ class Reach {
           recover('Couldn’t confirm your choice. Check progress before trying again.')
         }
       },true)
-      if (!practice) button(choices,'Skip and take a break',() => {
+      button(choices,practice ? 'Take a break' : 'Skip and take a break',() => {
         leave()
-        status.textContent = 'This pair is unanswered. Resume to return to this pair.'
+        const result = practice ? 'No practice choice was saved.' : 'This pair is unanswered.'
+        status.textContent = result + ' Resume here or close the tab to leave. Saved choices remain. Contact the study organizer to withdraw.'
         button(root,'Resume',advance,true).focus()
       })
       submit.disabled = true
