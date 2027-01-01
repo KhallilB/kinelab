@@ -1,3 +1,4 @@
+import {loadAvatar} from './avatar.js'
 import * as T from 'three'
 import kb from '@kb.ui/css/styles.css?inline'
 import theme from '../../examples/kinelab.css?inline'
@@ -23,6 +24,49 @@ function stage(){
  grid.material.transparent=true;grid.material.opacity=.53;world.add(grid)
  world.fog=new T.Fog(0xf9fbff,5.55,7.75)
  const pair=[wire(world,0x184abb),wire(world,0x006e65)]
+ world.add(new T.HemisphereLight(0xffffff,0xa5b5ce,2.2))
+ const sun=new T.DirectionalLight(0xffffff,2)
+ sun.position.set(3,5,4)
+ world.add(sun)
+ const profile=el('profile'), defaultProfile=profile.textContent
+ let avatar
+ const picker=el('model'),remove=el('remove'),state=el('modelState'),choose=el('choose')
+ function replace(next){
+  const previous=avatar
+  if(previous)world.remove(previous.root)
+  avatar=next
+  if(next)world.add(next.root)
+  try{draw()}
+  catch(error){
+   if(next){world.remove(next.root);next.dispose()}
+   avatar=previous
+   if(previous)world.add(previous.root)
+   draw()
+   throw error
+  }
+  previous?.dispose()
+  profile.textContent=avatar?'Local model':defaultProfile
+  remove.hidden=!avatar
+  choose.textContent=avatar?'Replace model':'Use model'
+  state.textContent=avatar?'Local model on both sides. Measurements use the source motion.':'Wireframe restored.'
+ }
+ choose.onclick=()=>picker.click()
+ remove.onclick=()=>{replace(null);choose.focus()}
+ picker.onchange=async()=>{
+  const file=picker.files[0]
+  picker.value=''
+  if(!file)return
+  pause()
+  choose.disabled=remove.disabled=true
+  state.textContent='Loading…'
+  try{
+   const next=await loadAvatar(file)
+   if(el('models').hidden)next.dispose()
+   else replace(next)
+  }
+  catch{state.textContent='Couldn’t load this model. The current view is unchanged. Try a self-contained VRM 1.0 or GLB in a T-pose, up to 32 MiB.'}
+  finally{choose.disabled=remove.disabled=false}
+ }
  return ()=>{
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
@@ -36,8 +80,9 @@ function stage(){
   camera.lookAt(center);camera.updateProjectionMatrix()
   renderer.setScissorTest(true)
   pair.forEach((actor,n)=>{
-   pair.forEach((p,j)=>p.group.visible=n===j)
-   actor.draw(tracks[n][i])
+   pair.forEach((p,j)=>p.group.visible=!avatar&&n===j)
+   if(avatar)avatar.pose(tracks[n][i])
+   else actor.draw(tracks[n][i])
    renderer.setViewport(n*half,0,half,h)
    renderer.setScissor(n*half,0,half,h)
    renderer.render(world,camera)
@@ -50,6 +95,7 @@ function unavailable(){
  el('notice').hidden=false
  document.querySelectorAll('nav button').forEach(b=>b.disabled=true)
  el('stage').hidden=true
+ el('models').hidden=true
  document.querySelector('details').open=true
 }
 try{paint=stage()}catch{unavailable()}
