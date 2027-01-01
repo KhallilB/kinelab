@@ -80,6 +80,18 @@ files have changed. Check `evidence.status` before quoting a result.
 Verification here covers the comparison files and declared intervals.
 Each measurement needs its own check.
 
+Ask “What can I still check?” If an export changed or went missing,
+the first reply explains how to restore it. Try `--stale --answer` or
+`--missing --answer` for the same advice offline. Both exit with code 1.
+
+Try `--without-frames --serve` to practice when the frames are unavailable.
+The first reply offers the timing check. Pass its `turn_ref` and
+`follow_up.check_id` to `inspect_check`. Stay on the same connection.
+Use `--without-frames --answer` to preview the advice offline.
+Hosts can set the loader to `kinelab.answer.missing_frames` only when
+the source is authorized and the provider is missing. If access changes,
+stop and check the selected review again.
+
 Try `--stale --serve` for a changed file or `--missing --serve` for a
 missing one. Restart without that flag to restore the original example.
 Use a new turn. To ask about a different project in the same chat,
@@ -389,6 +401,15 @@ Call `get_review`, then `cite_moment` with this session’s `turn_ref`.
 Only the host can accept the offer. A host can retain the pending request
 in memory across clients. Restarting this example creates a new request.
 If the recording changes, keep the current frame and reopen the request.
+
+## Inspect the local installation
+
+From a synced checkout, run `.venv/bin/python examples/diagnostics.py`
+or add `--json`. Review versions, current directory access and the sample
+runner’s executable flag locally. A missing optional package leaves
+offline coverage checks available. An unknown version means the metadata
+couldn’t be verified. These checks neither load providers nor test a job.
+The report stays separate from chat. Inspect it before sharing.
 
 ## Try it
 
@@ -957,6 +978,29 @@ digest, approved protocol and both pairs of run IDs.
 
 Changed answers, stimuli or rules require another check. A passing
 control says nothing about which movement people prefer.
+
+### Close a fixed panel
+
+The study owner can use `kinelab.analysis` to count each source once.
+Before collection choose `AnalysisPlan(design, "realism")` for preference
+or `AnalysisPlan(design, "identification", labels)` for accuracy with a
+fixed tuple of labels. Build the trial with `plan.protocol` and approve
+its fingerprint. Complete the control and scored rounds.
+
+With `analysis = StudyAnalysis(plan, trial)`, call `analysis.preview()`
+and compare the digest with the independently approved export. Only then
+call `analysis.close(approved_export=digest)`. To check it again, use
+`analysis.reopen(approved_export=digest)`. For identification, supply
+`identifications=rows` to all three calls. Each row in that tuple is an
+`Identification(rater, token, label)`. An explicit `None` counts as
+incorrect. A missing response blocks the result.
+
+The effect averages the per-source fractions. The 95% bound assumes
+independent recordings and applies only to these raters. Confusion rows
+follow the true labels and columns follow responses in plan order.
+Abstentions are separate. Retain the private `.closed` export, grants,
+assignments, database and original responses together on trusted storage.
+If approval changes after saving, the file may remain. Recheck before use.
 
 ## Preview an experiment
 
