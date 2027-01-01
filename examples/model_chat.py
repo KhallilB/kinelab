@@ -8,20 +8,10 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from investigate import sample
+from investigate import approved_model, sample
 
 from kinelab.context import ReviewConnection
-from kinelab.model_answer import ApprovedModel, ModelGrant
 from kinelab.review_mcp import _serve
-from kinelab.summary import _read
-
-
-def file_version(path):
-    try:
-        stat = path.lstat()
-    except OSError:
-        return None
-    return stat.st_dev, stat.st_ino, stat.st_ctime_ns
 
 
 def run(args, root):
@@ -36,24 +26,8 @@ def run(args, root):
 
     launch, binding, pending = sample(root / "session")
     connection = ReviewConnection(launch, measurements=binding)
-    turn = connection.get_review()["turn_ref"]
-    pin = ModelGrant("reviewer", "movement", "stop", "timing-groups-v1", turn, args.approve, 0)
-    path = args.report
-    original = file_version(path)
-
-    def revision():
-        nonlocal original
-        if file_version(path) != original:
-            original = None
-        return 0 if original else None
-
-    model = ApprovedModel(
-        connection,
-        pin,
-        lambda: pin,
-        revision,
-        lambda: _read(path.parent, path.name, 1024 * 1024)[0],
-    )
+    model = approved_model(connection, args.report, args.approve)
+    turn = model.grant.turn_ref
     if args.serve:
         asyncio.run(_serve(connection, pending=pending, model=model))
         return
