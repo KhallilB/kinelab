@@ -949,6 +949,29 @@ digest, approved protocol and both pairs of run IDs.
 Changed answers, stimuli or rules require another check. A passing
 control says nothing about which movement people prefer.
 
+### Close a fixed panel
+
+The study owner can use `kinelab.analysis` to count each source once.
+Before collection choose `AnalysisPlan(design, "realism")` for preference
+or `AnalysisPlan(design, "identification", labels)` for accuracy with a
+fixed tuple of labels. Build the trial with `plan.protocol` and approve
+its fingerprint. Complete the control and scored rounds.
+
+With `analysis = StudyAnalysis(plan, trial)`, call `analysis.preview()`
+and compare the digest with the independently approved export. Only then
+call `analysis.close(approved_export=digest)`. To check it again, use
+`analysis.reopen(approved_export=digest)`. For identification, supply
+`identifications=rows` to all three calls. Each row in that tuple is an
+`Identification(rater, token, label)`. An explicit `None` counts as
+incorrect. A missing response blocks the result.
+
+The effect averages the per-source fractions. The 95% bound assumes
+independent recordings and applies only to these raters. Confusion rows
+follow the true labels and columns follow responses in plan order.
+Abstentions are separate. Retain the private `.closed` export, grants,
+assignments, database and original responses together on trusted storage.
+If approval changes after saving, the file may remain. Recheck before use.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
