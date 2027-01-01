@@ -56,7 +56,8 @@ export function rig(scene: T.Object3D, color: number) {
     const mesh = new T.Mesh(new T.CylinderGeometry(size,size*.76,1,20),suit)
     scene.add(mesh)
     const axis = new T.Vector3()
-    return () => {
+    return (width:number) => {
+      if (i === 0) mesh.scale.x = mesh.scale.z = width
       axis.subVectors(points[b],points[a])
       mesh.position.lerpVectors(points[a],points[b],.5)
       mesh.scale.y = axis.length()
@@ -64,8 +65,8 @@ export function rig(scene: T.Object3D, color: number) {
     }
   })
 
-  return (pose:Frame) => {
+  return (pose:Frame,width=1) => {
     points.forEach((point,i) => point.fromArray(pose[i]))
-    segments.forEach(place => place())
+    segments.forEach(place => place(width))
   }
 }

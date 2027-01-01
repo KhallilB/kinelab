@@ -193,6 +193,18 @@ access again on every open.
 
 ### Try a character change at the cited stop
 
+In the paired view, choose **Try a character change**. Check **Lean
+forward** and step back once. At sample 7 the head positions differ by 0.148 m. Choose
+**Contact · 8** to see posture held at the reach. **Wider silhouette**
+changes the blue torso without moving joint centers. The grid under the
+courier marks the recorded body position.
+
+Use **Between samples** and **Save draft** to download the settings at
+5/4 s. Try **Open draft** after a reload, or use the terminal command
+below with the downloaded file. The static example recognizes the unchanged
+files for these four times and two switches. Use the terminal for other
+times. **Return to recording** keeps the draft in this tab until reload.
+
 Keep the original recording. Try a different lean on a synthetic courier
 attached to the runner. The joints come from a demonstration rig. The
 recording supplies the runner and ball positions. The rig cannot show
@@ -1765,7 +1777,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
-| Try a character change | [Local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
+| Try a character change | [Paired view and local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
 | Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |

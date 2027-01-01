@@ -3,6 +3,7 @@ import {rig} from '../src/stage'
 
 type Point = [number,number,number]
 type Track = {body:Point,object:Point,layers:{back:number|null}}
+export type Pose = {original:Point[],draft:Point[],other:Point[],active:{width?:number},candidate:Track}
 export type Frame = {
   baseline:Track, candidate:Track, illustration:Point[][], selection:string,
   hand:number, sample:number, seconds:string, source_tick:number, distance:number
@@ -33,10 +34,47 @@ export function scene() {
     group.position.x=-direction*.62
     return {group,pose:rig(group,direction>0?0x2a58cc:0x087664)}
   })
+  const platform=new T.GridHelper(2,4,0x899bb9,0xc5d0e1)
+  world.add(platform)
+  const actors=[0x2a58cc,0x087664].map(color=>{
+    const group=new T.Group()
+    world.add(group)
+    return {group,pose:rig(group,color)}
+  })
+  function compare(frame:Pose){
+    const w=Math.floor(canvas.clientWidth/2), h=canvas.clientHeight
+    if(!w||!h) return
+    renderer.setSize(w*2,h,false)
+    camera.top=Math.max(2.23,2.45*h/w)
+    camera.bottom=-camera.top
+    camera.right=camera.top*w/h
+    camera.left=-camera.right
+    camera.position.set(7,3.2,4)
+    camera.lookAt(2,1.95,0)
+    camera.updateProjectionMatrix()
+    platform.visible=true
+    platform.position.fromArray(frame.candidate.body)
+    grid.position.x=2
+    runner.visible=ring.visible=false
+    ball.visible=true
+    ball.position.fromArray(frame.candidate.object)
+    figures.forEach(({group})=>group.visible=false)
+    actors.forEach(({group})=>group.visible=true)
+    actors[1].pose(frame.other)
+    renderer.setScissorTest(true)
+    for(const [side,pose] of [frame.original,frame.draft].entries()){
+      actors[0].pose(pose,side&&frame.active.width?1.5:1)
+      renderer.setViewport(side*w,0,w,h)
+      renderer.setScissor(side*w,0,w,h)
+      renderer.render(world,camera)
+    }
+  }
   function draw(row:Frame, angle:number, zoom:number, exchange:boolean, subject:number) {
     const w=Math.floor(canvas.clientWidth/2), h=canvas.clientHeight
     if (!w||!h) return
     renderer.setSize(w*2,h,false)
+    platform.visible=false
+    actors.forEach(({group})=>group.visible=false)
     const x=exchange ? (subject<0?0:figures[subject].group.position.x) : 3.5
     const span=exchange ? (subject<0?1.28:1.05) : 1.95
     camera.top=Math.max(span,span*h/w)/zoom
@@ -66,5 +104,5 @@ export function scene() {
       renderer.render(world,camera)
     }
   }
-  return {canvas,draw}
+  return {canvas,draw,compare}
 }

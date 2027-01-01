@@ -186,3 +186,15 @@ def test_reject_wrong_source_or_unsupported_mapping(host, mismatch, error):
     plan = project.plan.model_copy(update={"intervals": (wrong_interval,)})
     with pytest.raises(ValueError, match=error):
         inspect_draft(*session, replace(project, plan=plan), change=("width", 1))
+
+
+def test_snapshot_matches_the_standalone_draft_at_every_sample(host):
+    result = inspect(host, change=("lean", 1), seconds=Fraction(5, 4), include_samples=True)
+    assert result["selection"]["sample"] is None
+    assert len(result["samples"]) == 3
+    for frame, sample in zip(result["frames"], result["samples"], strict=True):
+        assert frame["seconds"] == sample["selection"]["seconds"]
+        assert frame["sample"] == sample["selection"]["sample"]
+        assert sample["draft"] == dict(result["draft"], seconds=frame["seconds"])
+    reached = inspect(host, saved=json.dumps(result["draft"]), step=1)
+    assert result["samples"][1] == {key: reached[key] for key in ("draft", "selection", "text")}
