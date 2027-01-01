@@ -24,8 +24,6 @@ the model. A difference alone cannot tell you what caused it.
   recorded test group, dataset or scoring tool changed.
 - [Compare saved runs](#compare-saved-runs). Check two receipts and their
   files before sharing coverage counts.
-- [Open a sample report](examples/locomotion-demo/#view-the-report).
-  See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
   `kinelab preflight` to get the same results in a format tools can read.
 
@@ -115,7 +113,7 @@ To check the answer without chat, run these commands from the checkout.
 .venv/bin/python examples/investigate.py --sheet stop.html
 ```
 
-For Kinelab styling, use the [optional styles](#compare-the-frames-around-contact).
+For Kinelab styling, use the [optional styles](CONTRIBUTING.md#optional-browser-styles).
 The first command leaves sample 9 selected. The second requests sample 8.
 Open the optional sheet and press Tab then Enter to step to sample 9.
 Press Tab twice then Enter to return. Use a new filename for each sheet.
@@ -413,7 +411,7 @@ a 5 N maximum. The object is one metre farther right than the baseline.
 There is no estimate at contact.
 
 For a visual check, save the same evidence to a new local file.
-Open it from the checkout to use the [optional styles](#inspect-the-first-measurement-change).
+Open it from the checkout to use the [optional styles](CONTRIBUTING.md#optional-browser-styles).
 
 ```sh
 uv run --locked python examples/inspect_neighbors.py --sheet contact.html
@@ -971,10 +969,9 @@ A match checks the quoted value. It cannot establish a cause.
 
 ## Choose a review question
 
-[Open the offline review example](CONTRIBUTING.md#preview-review-questions)
-to explore four questions about the movement project. Choose the missing
-interval question and use the files above to check the answer. The page
-shows instructions and leaves your files unchanged.
+[Ask about a stop in chat](#ask-about-a-stop-in-chat) to check whether
+both runs included it. Offline, [compare the sample intervals](examples/locomotion-demo/#restore-a-missing-interval)
+against the original plan.
 
 ### List questions for one role
 
@@ -1090,7 +1087,7 @@ before approving another digest.
 ## Correct a mapping in your browser
 
 From the checkout, try the distance example in a trusted local folder.
-The form uses the [optional KBUI styles](examples/locomotion-demo/#view-the-report)
+The form uses the [optional KBUI styles](CONTRIBUTING.md#optional-browser-styles)
 and Kinelab's stylesheet. It works without JavaScript.
 
 ```sh
@@ -2050,25 +2047,21 @@ evidence change, including renewed access. Return `None` during updates.
 
 ## Inspect the first measurement change
 
-Run these commands from a checkout with optional styles
-(`npm install --no-save --package-lock=false --ignore-scripts @kb.ui/css@0.17.0`)
-or read the same result in your terminal.
+[Ask in chat why two lower readings mean different things](#follow-a-number-back-to-both-runs).
+To check the synthetic readings offline, run these commands from the checkout.
 
 ```sh
-uv run --locked python examples/decision.py complete --html > decision.html
+uv run --locked python examples/decision.py complete
 uv run --locked python examples/decision.py missing
 uv run --locked python examples/decision.py unverified --json
 ```
 
-Open `decision.html` locally. Delay fell from two minutes to zero.
-Arrival also fell, but this example prefers a later arrival. Open
-**Check interval stop** with Tab and Enter to see the preferred directions.
-The difference always subtracts baseline from candidate.
+Delay fell from two minutes to zero. Arrival also fell, but this example
+prefers a later arrival. The difference always subtracts baseline from candidate.
 
-Repeat the first command with `missing` to see the gap. The arrival time
-is missing, the delay is zero and departure is unchanged. Without both
-verified receipts, no change table appears. The synthetic files are
-temporary. Delete the HTML file when you're done.
+The second example has a missing arrival time, zero delay and unchanged
+departure. The third lacks verified evidence and returns no rows.
+The synthetic files are temporary. Add `--json` to any case for scripts.
 
 For a local host, pass the approved `comparison_evidence` and
 `preview_comparison` results into `decision_view` with one planned
@@ -2097,7 +2090,7 @@ Missing pairs stop the check.
 ## Which interface can I use?
 
 Add `--json` to Kinelab commands for scripts. Separate read-only MCP servers
-provide comparison summaries and review questions. The sample report shows fixed examples.
+provide comparison summaries and review questions.
 
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
@@ -2149,7 +2142,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | List permitted questions | [Role preview](#list-questions-for-one-role) | `python -m kinelab.context` or MCP `overview` | Choose a trusted launch file | `list_changed` — restart from the first page |
 | Inspect a question | [Role preview](#list-questions-for-one-role) for availability | MCP `get_review` | Choose the question at launch | `unavailable` — check access and reconnect |
 | List reviews | [Terminal](examples/workspaces/#switch-projects-offline) | `workspace` | Choose a trusted project file | `invalid` — check the file and review IDs |
-| Check intervals | Sample report or terminal | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
+| Check intervals | [Terminal](examples/locomotion-demo/#restore-a-missing-interval) | `preflight` | Keep the original plan | `blocked` — restore missing intervals and retry |
 | Save an import | [Local form](#correct-a-mapping-in-your-browser) or `kinelab ingest --demo` | `kinelab.ingest` | Approve the project, file and mapping | `stale_input` — review the changed file and preview again |
 | Preview two exports | Python only | `preview_comparison` | Approve both exports, mappings and the plan | `plan_mismatch` — restore the approved sample list |
 | Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |

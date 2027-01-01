@@ -18,7 +18,7 @@ This test checks that Kinelab reports a missing interval in both runs.
 | Which review topics a project lists | [workspace.py](src/kinelab/workspace.py) |
 | The advice people see after a comparison | [feedback.py](src/kinelab/feedback.py) |
 | Commands, exit codes or JSON output | [cli.py](src/kinelab/cli.py) |
-| The browser example | [report.py](examples/report.py) |
+| The chat example | [ask_review.py](examples/ask_review.py) |
 | Which files ship | [check_dist.py](scripts/check_dist.py) |
 
 ## Add a feature
@@ -28,7 +28,7 @@ Start with a small example of what someone could get wrong. See the
 case when it covers the same decision. Check the result people rely on,
 such as a blocked comparison or an exit code.
 
-Keep each rule in one place. For example, the terminal and browser both call
+Keep each rule in one place. For example, the coverage command calls
 `compare()` for the result and `next_step()` for advice.
 
 Put tests beside the code they cover. For example, `pairing.py` and
@@ -45,7 +45,7 @@ format must change, give it a new version and show how to migrate.
 ## Write for the person doing the task
 
 Name the input, the result and the next step. Use the same terms in the
-guide, terminal and report. For example, use “interval” in instructions
+guide, terminal and chat. For example, use “interval” in instructions
 and `windows` when you refer to the TOML field.
 
 - Explain who can use a feature and what it does today. Label planned work.
@@ -80,18 +80,18 @@ uv run --locked python scripts/check_dist.py dist
 - Explain what changed, how you checked it and what you couldn't verify.
   Link a public issue if one exists.
 
-## Preview review questions
+## Check a review
 
-From the root, generate the synthetic review and open `review.html` in a browser.
-Choose a question with Tab and Enter. The examples refer to files in
-[locomotion-demo](examples/locomotion-demo/). You can read the questions and
-instructions offline with scripts disabled.
+[Ask about a stop in chat](README.md#ask-about-a-stop-in-chat) with the
+sample client. Check the missing interval offline with the
+[coverage example](examples/locomotion-demo/#restore-a-missing-interval).
 
-```sh
-uv run --locked python examples/review.py > review.html
-```
+## Optional browser styles
 
-For the shared styles, use the approved [KBUI CSS 0.17.0](https://www.npmjs.com/package/@kb.ui/css/v/0.17.0)
+Use the [frame sheet](README.md#compare-the-frames-around-contact)
+to check the shared styles. Save it in the repository root.
+
+Use the approved [KBUI CSS 0.17.0](https://www.npmjs.com/package/@kb.ui/css/v/0.17.0)
 release from npm. It is optional and stays outside the Python distributions.
 
 ```sh
