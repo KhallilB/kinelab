@@ -13,6 +13,8 @@ the model. A difference alone cannot tell you what caused it.
 
 - [Investigate one stop](#follow-one-stop-from-chat-to-the-source). Check a changed
   reading, its source and the number of independent recordings in one chat.
+- [Keep asking about that stop](examples/one_chat.md). Check a character
+  draft, a separate model study and a shared reason on one connection.
 - [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
   question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
@@ -607,6 +609,43 @@ arrived first, review it and decide whether your note still applies.
 Use a trusted folder. The example uses one fixed reviewer. A host must
 verify the reviewer, restrict access to the history and advance the
 permission revision whenever the inputs or permissions change.
+
+### Ask why a variation was rejected
+
+Use a new folder and the synthetic hand comparison. Preview the measurements
+before sharing. The example approves all three sets of positions in the last
+recording for one session. Sharing the choice is optional.
+
+```sh
+choices=$(mktemp -d)
+.venv/bin/python examples/character_choices.py "$choices" turn
+.venv/bin/python examples/character_choices.py "$choices" turn --recording last --side exit --after empty --save Discard --note "The hand doubles back on the way out."
+```
+
+To share that choice, set `ref` to the returned reference in your terminal.
+Run the first command below yourself. Give a temporary stdio client the second
+command with the paths expanded.
+
+```sh
+.venv/bin/python examples/character_follow_up.py "$choices" turn last --share "$ref"
+"$PWD/.venv/bin/python" "$PWD/examples/character_follow_up.py" "$choices" turn last --serve
+```
+
+Ask “Why did the reviewer reject this version? Does the original do it too?”
+The client uses the current turn from `get_review` for
+`inspect_character_choice` and `inspect_hand_measurements`.
+Only the turn variation doubles back at ticks 20–22. That observation
+cannot establish a cause. Chat cannot save a decision.
+
+In another terminal, use the same folder to withdraw the note.
+
+```sh
+.venv/bin/python examples/character_follow_up.py "$choices" turn last --revoke
+```
+
+Ask what can still be verified. New reads can check the positions.
+They cannot retrieve the choice or the note. A chat may retain earlier
+answers. Start a fresh connection after sharing again.
 
 ### Reopen the exact hand movement
 
@@ -1898,6 +1937,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Check a shared character choice | [Hand comparison](#ask-why-a-variation-was-rejected) | MCP `inspect_character_choice` and `inspect_hand_measurements` | Approve the recording and choose whether to share one note | `unavailable` — check positions separately or reconnect after approval |
 | Ask about a character change | [Draft in chat](#ask-about-a-draft-in-chat) | MCP `inspect_character` | Approve the draft and choose whether to open a frame | `unavailable` — check the recording and start a fresh review |
 | Save a reason | [Hand comparison](#reopen-the-exact-hand-movement) | `character_note.py --import-note` | Review and import the choice yourself | `stale_decision` — reopen history before making a new choice |
 | Try a character change | [Paired view and local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
