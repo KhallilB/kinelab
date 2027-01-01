@@ -246,7 +246,7 @@ class StopHistory(DecisionHistory):
         return note
 
 
-def decision_history(connection, binding, pending, request):
+def pin_grant(pending):
     provider = pending.grant_revision
     revision = pending.revision()
 
@@ -256,6 +256,12 @@ def decision_history(connection, binding, pending, request):
             and pending.revision() == revision
             and pending.grant_revision is provider
         )
+
+    return current_grant
+
+
+def decision_history(connection, binding, pending, request):
+    current_grant = pin_grant(pending)
 
     def authorize():
         if not current_grant():
@@ -270,6 +276,49 @@ def decision_history(connection, binding, pending, request):
         )
 
     return StopHistory(Path.cwd() / request, authorize, current_grant)
+
+
+def approved_character(launch, connection, pending, approval):
+    from character_draft import courier
+
+    from kinelab.character_review import CharacterReview
+    from kinelab.summary import _read
+
+    current_grant = pin_grant(pending)
+    turn = connection.get_review().get("turn_ref")
+    citation = pending.cite(connection, turn)
+    if citation["status"] != "ready" or not current_grant():
+        return None
+    path = Path(approval[0])
+    digest = approval[1]
+
+    def version():
+        stat = path.lstat()
+        return stat.st_dev, stat.st_ino, stat.st_ctime_ns
+
+    try:
+        original = version()
+
+        def load():
+            nonlocal original
+            try:
+                if original is None or version() != original:
+                    raise ValueError
+                data, snapshot = _read(path.parent, path.name, 8192)
+                if snapshot.sha256 != digest or version() != original:
+                    raise ValueError
+                return data
+            except (ValueError, OSError):
+                original = None
+                raise ValueError("draft_unavailable") from None
+
+        approved = load()
+        review = CharacterReview(
+            connection, pending, turn, citation, courier(launch), approved, load
+        )
+        return review if current_grant() else None
+    except (ValueError, OSError):
+        return None
 
 
 def run(args, root):
@@ -308,7 +357,10 @@ def run(args, root):
             return
         decision = SharedDecision(history, reference)
     if args.serve:
-        asyncio.run(_serve(connection, pending=pending, decision=decision))
+        character = (
+            approved_character(launch, connection, pending, args.draft) if args.draft else None
+        )
+        asyncio.run(_serve(connection, pending=pending, decision=decision, character=character))
         return
     if args.answer:
         answer = answer_review(connection, pending)
@@ -362,6 +414,7 @@ if __name__ == "__main__":
     mode.add_argument("--share", type=decision_reference)
     mode.add_argument("--revoke", type=decision_reference)
     parser.add_argument("--decision", type=decision_reference)
+    parser.add_argument("--draft", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--reason", choices=["Review is incomplete."])
     case = parser.add_mutually_exclusive_group()
     case.add_argument("--stale", action="store_true")
@@ -369,6 +422,8 @@ if __name__ == "__main__":
     case.add_argument("--without-frames", action="store_true")
     case.add_argument("--loop", action="store_true")
     args = parser.parse_args()
+    if args.draft and (not args.serve or args.loop):
+        parser.error("Use --draft with --serve for the stop review.")
     if args.decision is not None and (not args.serve or args.loop):
         parser.error("Use --decision with --serve for the stop review.")
     if args.loop and not (args.serve or args.json):
