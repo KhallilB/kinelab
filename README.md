@@ -608,6 +608,38 @@ Use a trusted folder. The example uses one fixed reviewer. A host must
 verify the reviewer, restrict access to the history and advance the
 permission revision whenever the inputs or permissions change.
 
+### Reopen the exact hand movement
+
+Use this optional offline page to compare motion and write a reason yourself.
+From the checkout, use the same trusted `choices` directory. Open the
+resulting file in your browser. Keep the page local because it includes
+your saved notes, including ones you haven’t shared.
+
+```sh
+.venv/bin/python examples/character_note.py "$choices" > note.html
+```
+
+Choose **Inspect the last reversal**. Compare the two traces or read the
+positions in centimeters. The bold segment shows the selected interval.
+Under **Add a note**, choose **Keep**, **Revise** or **Discard** and
+enter a reason. Change recordings and return to find your unfinished
+note. Reloading the page clears unfinished notes.
+
+**Download draft** requests a file. It leaves history unchanged. Check
+the file, then replace `FILE` with its path and run these commands.
+
+```sh
+.venv/bin/python examples/character_note.py "$choices" --import-note FILE
+.venv/bin/python examples/character_note.py "$choices" > note.html
+```
+
+Look for `saved` and a reference. Reload the page, open the entry under
+**Saved reasons** and choose **Show saved pin**. Earlier decisions are
+read-only. If you see `stale_decision`, keep the downloaded reason,
+rebuild the page and review the newer choice before making a new one.
+If you see `invalid_draft`, check the file and download the draft again.
+Importing a note never grants chat access.
+
 ## Compare saved runs
 
 From the repository root, try the trusted sample catalog on stable local
@@ -1867,6 +1899,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
 | Ask about a character change | [Draft in chat](#ask-about-a-draft-in-chat) | MCP `inspect_character` | Approve the draft and choose whether to open a frame | `unavailable` — check the recording and start a fresh review |
+| Save a reason | [Hand comparison](#reopen-the-exact-hand-movement) | `character_note.py --import-note` | Review and import the choice yourself | `stale_decision` — reopen history before making a new choice |
 | Try a character change | [Paired view and local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
 | Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
