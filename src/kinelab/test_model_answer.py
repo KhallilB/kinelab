@@ -4,6 +4,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from hashlib import sha256
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -11,14 +12,8 @@ import pytest
 SCRIPT = str(Path("examples/model_chat.py").resolve())
 
 
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
 @pytest.fixture(scope="module")
 def saved(tmp_path_factory):
-    pytest.importorskip("scipy")
     root = tmp_path_factory.mktemp("saved")
     report = root / "review.json"
     digest = subprocess.check_output(
@@ -28,8 +23,11 @@ def saved(tmp_path_factory):
     return report, digest
 
 
-@pytest.mark.anyio
-async def test_same_chat_checks_an_independent_saved_comparison_then_returns_to_stop(saved):
+def test_same_chat_checks_an_independent_saved_comparison_then_returns_to_stop(saved):
+    asyncio.run(check_chat(saved))
+
+
+async def check_chat(saved):
     mcp = pytest.importorskip("mcp")
     report, digest = saved
     original = report.read_bytes()
@@ -58,7 +56,11 @@ async def test_same_chat_checks_an_independent_saved_comparison_then_returns_to_
         assert summary == offline["summary"]
         assert summary["recommendation"] == "withheld"
         dev, val = summary["cohorts"]
-        assert dev["effect"] < 0 < val["effect"] and val["status"] == "regression"
+        if find_spec("scipy") is None:
+            assert dev["status"] == val["status"] == "analysis_unavailable"
+            assert dev["effect"] is val["effect"] is None
+        else:
+            assert dev["effect"] < 0 < val["effect"] and val["status"] == "regression"
         assert (val["sources"], val["comparisons"]) == (2, 6)
         assert "control_loss" in val["failures"] and "untouched_loss" in val["failures"]
         assert summary["control"] == "mean"
@@ -74,8 +76,11 @@ async def test_same_chat_checks_an_independent_saved_comparison_then_returns_to_
     assert list(report.parent.iterdir()) == [report] and report.read_bytes() == original
 
 
-@pytest.mark.anyio
-async def test_replacing_then_restoring_the_file_requires_new_approval(saved, tmp_path):
+def test_replacing_then_restoring_the_file_requires_new_approval(saved, tmp_path):
+    asyncio.run(check_replacement(saved, tmp_path))
+
+
+async def check_replacement(saved, tmp_path):
     mcp = pytest.importorskip("mcp")
     report, digest = saved
     copy = tmp_path / "review.json"
