@@ -148,6 +148,49 @@ The client can call `get_decision` and `answer_review` without arguments.
 To stop sharing, run `"$python" "$example" --revoke "$ref"` in the same
 directory. This stops future reads. Earlier replies may remain in the chat.
 
+### Check the positions without a viewer
+
+From the checkout, run `.venv/bin/python examples/replay.py`. At sample
+8 the recorded ball positions are one metre apart. Pass the `selection`
+value for sample 9 as the only argument to reopen that frame in a fresh
+process. The `illustration` and `hand` fields describe an invented rig
+example. The recording supplies only runner and ball positions.
+
+For a live review, pass the current connection, approved investigation,
+turn and citation to `kinelab.replay_view.replay`. Check access on every
+open. A saved selection alone grants no access.
+
+### See the positions behind the answer
+
+Use the optional replay when you need to compare positions. It starts
+paused at the same synthetic contact as the chat example. The ball is
+one metre farther along in the candidate at sample 8. This distance
+cannot explain the timing change.
+
+From the checkout with the Python environment above, run these commands.
+
+```sh
+npm --prefix studio ci --ignore-scripts
+(
+  cd studio &&
+  node_modules/.bin/vite build replay &&
+  ../.venv/bin/python ../examples/replay.py --build &&
+  ../.venv/bin/python -m http.server 4189 --bind 127.0.0.1 --directory replay/dist
+)
+```
+
+Open [the paired view](http://127.0.0.1:4189/). Use **Next** or
+**Previous** to step both versions. **Contact · 8** returns to the
+citation. **Exchange example** shows an illustrative rig. The recording
+has only the runner and ball positions. Press Ctrl+C to stop the server.
+
+To check the frame in the terminal, pass the part after `#` in the link
+to the text example above. If the link fails, reopen the citation and
+rebuild the page.
+Anyone on this computer can read the static example while it is served.
+Keep it separate from rating sessions. For live data a host must check
+access again on every open.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
@@ -1591,6 +1634,47 @@ recommendation. Even `human_review` leaves the kept model unchanged.
 If the attempt stops after reservation, reconcile `evaluation.used`
 before approving another evaluation. Keep the original store intact.
 
+### Ask about a saved comparison in the same chat
+
+Ask “What changed at this stop? Which model comparison can I check?”
+Then ask “Why was the candidate withheld? Show a validation example
+and the untouched recording.” The model study is separate. It cannot
+explain the stop.
+
+Use a new temporary directory. The preparation step trains two small
+synthetic models once and saves the digest in a shell variable.
+
+```sh
+uv sync --locked --extra mcp --extra analysis
+report="$(mktemp -d)/review.json"
+digest=$(.venv/bin/python examples/model_chat.py --prepare "$report")
+.venv/bin/python -m json.tool "$report"
+```
+
+Review the result before approving it for this session. For the offline
+answer run the first command. For temporary stdio use the second command
+with expanded paths and the approved digest.
+
+```sh
+.venv/bin/python examples/model_chat.py "$report" --approve "$digest"
+"$PWD/.venv/bin/python" "$PWD/examples/model_chat.py" "$report" --approve "$digest" --serve
+```
+
+The client uses the turn from `answer_review` for `model_comparison`.
+Ask for `view="validation"` on the same turn. Each split has six noise
+trials across two recordings. Error fell on development data but rose
+on validation data. The candidate also saw one more future sample.
+Read the control and the untouched row before drawing conclusions.
+
+These calls never train or promote a model. Return to `answer_review`
+for the same stop. If the report changes, stop the client and ask the
+owner to verify the approved copy before reconnecting. The temporary
+report remains on disk after the client closes.
+
+For live use, bind a display-safe report to the current reviewer,
+project, selection and turn. Advance the revision on every access or
+evidence change, including renewed access. Return `None` during updates.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1649,6 +1733,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
+| Ask about a withheld model | [Saved comparison](#ask-about-a-saved-comparison-in-the-same-chat) | MCP `model_comparison` | Choose and approve the report | `unavailable` — verify the report and reconnect |
 | Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
 | Check an imported measurement | Python only | `kinelab.metric_parity` | Pin both receipts and supply both measurement rules | `basis_mismatch` — reconcile definitions before comparing values |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
@@ -1656,6 +1741,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
