@@ -86,13 +86,15 @@ def test_reject_another_parent_or_the_same_candidate(host):
     )
 
 
+sdk = pytest.mark.anyio if find_spec("mcp") else pytest.mark.skip(reason="Needs the MCP extra")
+
+
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
 
 
-@pytest.mark.skipif(not find_spec("mcp"), reason="Needs MCP extra")
-@pytest.mark.anyio
+@sdk
 async def test_same_chat_can_preview_but_never_save_or_switch_candidates(
     host, tmp_path, monkeypatch
 ):
@@ -167,8 +169,7 @@ def test_changed_approval_revision_cannot_replace_saved_policy(host):
     )
 
 
-@pytest.mark.skipif(not find_spec("mcp"), reason="Needs MCP extra")
-@pytest.mark.anyio
+@sdk
 async def test_stdio_clock_matches_local_preview_without_exposing_paths(tmp_path):
     import sys
     from pathlib import Path
