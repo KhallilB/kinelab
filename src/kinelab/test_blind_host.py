@@ -72,3 +72,12 @@ def test_reject_foreign_or_unknown_requests(browser):
 
 def test_missing_static_asset_returns_not_found(browser):
     assert browser.get("/missing.js").status_code == 404
+
+
+def test_unbuilt_site_stops_before_study_creation(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend("examples")
+    from blind_host import demo
+
+    with pytest.raises(SystemExit, match="npm --prefix studio run build"):
+        demo(tmp_path, tmp_path / "missing")
+    assert not list(tmp_path.iterdir())

@@ -36,6 +36,8 @@ def pose(frame, delay, bend):
 
 
 def demo(root, static):
+    if not (static / "index.html").is_file():
+        raise SystemExit("No trial started. Run npm --prefix studio run build and retry.")
     plan = protocol()
     assigned = assign_trials(root, plan, approved_sha256=plan.protocol_sha256, receipt_ids=RUNS)
     app = rating_app(root / "practice.sqlite", assigned)
