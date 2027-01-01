@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspect a stop · Kinelab</title>
+<main data-digest="REPLAY_DIGEST">
+  <p class="kb-status"><svg aria-hidden="true" width="42" height="28" viewBox="0 0 50 32">
+    <path d="M3 26C17 26 15 6 27 6S37 26 47 26" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="27" cy="6" r="5" fill="currentColor"/>
+  </svg><b>Kinelab</b> · Synthetic replay</p>
+  <div id="message" role="status">Checking the selected frame…</div>
+  <div id="view" hidden>
+    <h1>Where did the ball move?</h1>
+    <p id="source"></p>
+    <div class="controls" id="time"></div>
+    <p id="moment" role="status"></p>
+    <div id="player">
+      <div class="frames"><b>Baseline</b><b>Candidate</b></div>
+      <div class="stage"></div>
+      <p id="legend"></p>
+      <div class="controls" id="camera"></div>
+      <div class="controls" id="actors"></div>
+    </div>
+    <p id="facts" class="kb-callout"></p>
+    <h2>Recording · Contact and neighbors</h2>
+    <ol></ol>
+    <a id="link">Reopen this sample</a>
+  </div>
+</main>
+<script type="module" src="./view.ts"></script>
+</html>

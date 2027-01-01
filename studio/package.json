@@ -1,0 +1,20 @@
+{
+  "name": "kinelab-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck src/trial.ts && vite build",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@kb.ui/css": "0.17.0",
+    "jspsych": "8.2.2",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/three": "0.180.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.6"
+  }
+}
