@@ -1304,6 +1304,28 @@ trying again. **Skip and take a break** leaves this pair unanswered.
 **Resume** returns to it. Reloading keeps confirmed votes while the host
 runs. Stop with Ctrl+C to discard the session.
 
+## Recognize a movement in a blind trial
+
+Use the same browser and installation as [the paired study](#compare-two-reaches-by-eye).
+This separate example is for one participant on a trusted machine.
+Anyone on the machine can answer while the host is running.
+
+```sh
+(cd studio && node_modules/.bin/vite build roster)
+uv run --locked --extra study python examples/identify.py
+```
+
+Open http://127.0.0.1:8017/ in one tab. Choose **Play** to see a reach
+and a dip. **Next subject** cycles through six examples. Select a name
+and **Finish practice**. This choice does not count.
+
+On a scored movement, use the arrow keys to select a name or **Not sure**
+to abstain. Tab to **Save choice** and press Enter. Check the saved count.
+If you lose the reply, choose **Resume** before answering again. Reloading
+returns to the next unanswered movement. Stop with Ctrl+C to discard the
+session. Restart for a new order. If the roster check fails, restore the
+original example and build again.
+
 ## Save a blind rating
 
 A local host with the `study` extra can resume a rater's next trial
@@ -2086,6 +2108,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
+| Recognize a movement | [Local practice](#recognize-a-movement-in-a-blind-trial) | Participant only | Choose or abstain yourself | `roster_mismatch` — restore the approved example and rebuild |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Withdraw from a panel | [Study host](#withdraw-from-a-panel) | `Withdrawal` in Python | Participant confirms the notice | `withdrawal_unavailable` — verify both grants and the restored panel |
 | Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
