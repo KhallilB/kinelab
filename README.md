@@ -683,6 +683,36 @@ For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
 
+## Verify an older receipt
+
+On local POSIX storage, verify a `run-receipt-v1` with a trusted digest.
+You can rebuild a disposable `receipt-view-v1` in a separate directory.
+This example reopens the original after the temporary view is gone.
+
+```sh
+uv run --locked python - <<'END'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from kinelab.compatibility import RecordPin
+
+root = Path("examples/verified-run")
+pin = RecordPin(
+    project="movement", receipt="receipt.json",
+    sha256="4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864",
+)
+with TemporaryDirectory() as folder:
+    store = Path(folder)
+    pin.rebuild(root, store)
+    assert pin.verify(root, store=store) == pin.verify(root)
+print(pin.verify(root).receipt.run_id)
+END
+```
+
+Expect `stop-01`. Verification always reads the original run. If a rebuild
+stops, omit the store or select the previous one. Retry in a new directory.
+For an unknown receipt version, keep the file and use a compatible reader.
+Check `CompatibilityError.next_step` for recovery instructions.
+
 ## Rebuild a cited figure
 
 Check a synthetic figure against a shared decision and its scorecard.
@@ -1455,6 +1485,25 @@ point leaves its gap and affected travel unknown. Missing required points
 or incompatible clocks stop comparison. These distances measure joint
 centers. They cannot establish surface contact or decide acceptability.
 
+### Follow one character across recordings
+
+The courier moves from the first slot to the third. The draft hand moves
+less on entry (2 cm versus 7 cm) and more on exit (4 cm versus 1 cm).
+Try the [two recordings](src/kinelab/test_character_cohort.py).
+
+In `kinelab.character_cohort`, pin the original appearance and a motion
+plan per recording in a `CohortPlan`. Use recording IDs as coverage
+windows. Verify both appearances and the evaluated lineups independently.
+Call `compare_character(plan, original, draft, approved=digest)` with the
+approved plan digest. A draft can have a parent other than the original.
+
+Check `result.coverage` and `result.status` before ranking. Restore missing
+samples or recordings for `incomplete`. A pose held across the entire clip
+can leave no transition to measure (`not_applicable`). For `measured`,
+use `result.reopen(result.worst.citation)` to check the largest absolute
+change, its direction and the sample pair. Less travel alone cannot tell
+you which motion to keep.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -1751,12 +1800,14 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Verify an older receipt | [Local example](#verify-an-older-receipt) | Python `RecordPin.verify` | Supply a trusted digest | `view_mismatch` — omit the store and rebuild separately |
 | Rebuild a figure | [Synthetic plot](#rebuild-a-cited-figure) | Python `rebuild_figure` | Approve the plan and plotter | `figure_mismatch` — check the series and keep the original |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Follow a character | [Two recordings](#follow-one-character-across-recordings) | Python `compare_character` | Approve the original and all required recordings | `unknown_transition` — check the measurements and request a current citation |
 | Measure changes around a pose | [Protected poses](#check-the-movement-around-a-protected-pose) | Python `compare_motion` | Approve the plan and both mappings | `incompatible_profiles` — check the profiles and frame before comparing |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
