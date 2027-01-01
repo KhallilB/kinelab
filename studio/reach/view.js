@@ -1,0 +1,95 @@
+import * as T from 'three'
+import kb from '@kb.ui/css/styles.css?inline'
+import theme from '../../examples/kinelab.css?inline'
+import {wire} from './wire.js'
+
+const style = document.createElement('style')
+style.textContent = kb + theme
+document.head.prepend(style)
+const el = id=>document.getElementById(id)
+const {left,right,fps} = JSON.parse(el('motion').textContent)
+const tracks = [left,right]
+const view = {angleDegrees:35,elevationDegrees:9,target:[0,1.02,.13],height:2.4}
+document.querySelectorAll('button').forEach(b=>b.classList.add('kb-button'))
+const time=el('time'),play=el('play'),canvas=document.querySelector('canvas')
+let i=0, angle=view.angleDegrees, speed=1, playing=false, t0, origin, raf
+time.max=left.length-1
+time.disabled=play.disabled=false
+function stage(){
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ const world=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.01,30)
+ const grid=new T.GridHelper(8,20,0xb4c4d5,0xc2cedd)
+ grid.material.transparent=true;grid.material.opacity=.53;world.add(grid)
+ world.fog=new T.Fog(0xf9fbff,5.55,7.75)
+ const pair=[wire(world,0x184abb),wire(world,0x006e65)]
+ return ()=>{
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  if(!w||!h)return
+  const size=renderer.getSize(new T.Vector2())
+  if(size.x!==w||size.y!==h)renderer.setSize(w,h,false)
+  const half=w/2, span=Math.max(view.height/2,.7*h/half)
+  camera.top=span;camera.bottom=-span;camera.right=span*half/h;camera.left=-camera.right
+  const a=angle*Math.PI/180,e=view.elevationDegrees*Math.PI/180
+  const center=new T.Vector3(...view.target)
+  camera.position.set(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)).multiplyScalar(5.6).add(center)
+  camera.lookAt(center);camera.updateProjectionMatrix()
+  renderer.setScissorTest(true)
+  pair.forEach((actor,n)=>{
+   pair.forEach((p,j)=>p.group.visible=n===j)
+   actor.draw(tracks[n][i])
+   renderer.setViewport(n*half,0,half,h)
+   renderer.setScissor(n*half,0,half,h)
+   renderer.render(world,camera)
+  })
+ }
+}
+let paint=()=>{}
+function unavailable(){
+ paint=()=>{}
+ el('notice').hidden=false
+ document.querySelectorAll('nav button').forEach(b=>b.disabled=true)
+ el('stage').hidden=true
+ document.querySelector('details').open=true
+}
+try{paint=stage()}catch{unavailable()}
+canvas.addEventListener('webglcontextlost',()=>{pause();unavailable();draw()})
+function draw(){
+ time.value=i;time.setAttribute('aria-valuetext',(i/fps).toFixed(2)+' seconds')
+ el('stamp').textContent=(i/fps).toFixed(2)+' / '+(Number(time.max)/fps).toFixed(2)+' s'
+ el('reading').textContent=tracks.map((track,k)=>(k?'B':'A')+' · Wrist height '+track[i][5][1].toFixed(2)+' m, hip height '+track[i][0][1].toFixed(2)+' m.').join('   ')
+ paint()
+}
+function pause(){playing=false;cancelAnimationFrame(raf);play.textContent='Play'}
+function advance(now){
+ const next=Math.min(+time.max,origin+Math.floor(Math.max(0,now-t0)*speed*fps/1000))
+ if(next!==i){i=next;draw()}
+ if(i===+time.max){pause();play.textContent='Replay'}else raf=requestAnimationFrame(advance)
+}
+play.onclick=()=>{
+ if(playing)return pause()
+ if(i===+time.max){i=0;draw()}
+ playing=true;play.textContent='Pause';origin=i;t0=performance.now();raf=requestAnimationFrame(advance)
+}
+el('reset').onclick=()=>{pause();i=0;draw()}
+time.oninput=()=>{pause();i=+time.value;draw()}
+el('speed').onclick=()=>{speed=speed===1 ? .5 : 1;el('speed').textContent=speed+'×';el('speed').ariaLabel='Playback speed '+speed+'×';origin=i;t0=performance.now()}
+for(const [id,a] of Object.entries({three:view.angleDegrees,front:0,side:90}))el(id).onclick=()=>{
+ angle=a;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.id===id));draw()
+}
+new ResizeObserver(draw).observe(el('stage'))
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+draw()
+if(parent!==window){
+ const protocolVersion='2026-01-26'
+ const send=body=>parent.postMessage({jsonrpc:'2.0',...body},'*')
+ function ready(event){
+  const msg=event.data
+  if(event.source!==parent || msg?.jsonrpc!=='2.0' || msg.id!==1 || msg.result?.protocolVersion!==protocolVersion)return
+  window.removeEventListener('message',ready)
+  send({method:'ui/notifications/initialized',params:{}})
+  new ResizeObserver(()=>send({method:'ui/notifications/size-changed',params:{height:document.querySelector('main').offsetHeight}})).observe(document.querySelector('main'))
+ }
+ window.addEventListener('message',ready)
+ send({id:1,method:'ui/initialize',params:{appInfo:{name:'kinelab-reach',version:'1.0.0'},appCapabilities:{},protocolVersion}})
+}
