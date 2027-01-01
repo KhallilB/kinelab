@@ -83,6 +83,7 @@ MODULES = {
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
     "kinelab/workspace_view.py",
+    "kinelab/recovery_drill.py",
     "kinelab/ratings.py",
     "kinelab/recording.py",
     "kinelab/snapshot.py",
