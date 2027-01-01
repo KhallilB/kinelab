@@ -1046,6 +1046,27 @@ Abstentions are separate. Retain the private `.closed` export, grants,
 assignments, database and original responses together on trusted storage.
 If approval changes after saving, the file may remain. Recheck before use.
 
+### Inspect one movement cue after closure
+
+An authorized analyst can compare one measured cue for correct and
+missed identifications. Keep the cases private. The difference is the
+mean for correct responses minus the mean for misses. Each recording
+counts once within each group. Abstentions stay separate. An empty
+group leaves the difference unknown.
+
+In `kinelab.forensics`, verify each recording against its original.
+Use `CueWindow.pin(source_sha256, events, tick=tick)` once per source.
+Build a `CuePlan` with the approved export digest, event, metric, unit
+and tuple of pins. Independently approve its fingerprint.
+
+Call `compare_cue(analysis, rows, plan, revision=revision, grant=grant, load=load)`.
+The host supplies verified event lists by window and returns the approved
+fingerprint only while the analyst has access. Advance a single revision
+atomically on every change to consent, evidence, closure and access,
+including regrant. Return `None` during updates. Without that guarantee,
+leave this check disabled. On `cue_unavailable`, recheck the grant and
+recordings. This is an exploratory comparison. It cannot explain a vote.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
