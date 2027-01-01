@@ -121,6 +121,22 @@ def _text(motion, frames, selected, settings, pin):
     return "\n".join(lines)
 
 
+def pose_stream(plan, samples):
+    profile = plan.intervals[0].profile
+    return Evaluation(
+        plan=plan.fingerprint,
+        timebase=profile.timebase,
+        frame=profile.frame,
+        poses=tuple(
+            Pose(
+                tick=tick,
+                positions=dict(zip((j.key for j in plan.joints), points, strict=True)),
+            )
+            for tick, points in samples
+        ),
+    )
+
+
 def inspect_draft(
     connection,
     pending,
@@ -206,15 +222,10 @@ def inspect_draft(
         )
 
     def stream(name):
-        return Evaluation(
-            plan=pin["plan"],
-            timebase=profile.timebase,
-            frame=profile.frame,
-            poses=tuple(
-                Pose(
-                    tick=row["source_tick"],
-                    positions=dict(zip((j.key for j in plan.joints), frame[name], strict=True)),
-                )
+        return pose_stream(
+            plan,
+            (
+                (row["source_tick"], frame[name])
                 for row, frame in zip(rows, frames, strict=True)
             ),
         )

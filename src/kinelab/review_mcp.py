@@ -10,6 +10,7 @@ from .action_tools import ActionSession, ApprovedAction
 from .answer import AnswerInvestigation, answer_review
 from .character_decisions import CharacterFollowUp
 from .character_review import CharacterReview
+from .character_variations import GOALS, KeptVersion, Variations, current_versions
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
@@ -64,6 +65,8 @@ async def _serve(
     inspection: Inspection | None = None,
     pending: PendingReturn | Investigation | None = None,
     character: CharacterReview | None = None,
+    variations: Variations | None = None,
+    kept: tuple[KeptVersion, ...] = (),
     follow_up: CharacterFollowUp | None = None,
 ) -> None:
     try:
@@ -205,6 +208,41 @@ async def _serve(
         required=["turn_ref"],
         oneOf=[{"maxProperties": 1}, {"required": ["draft_ref", "sample"]}],
     )
+    versions = tool(
+        "list_kept_versions",
+        "After answer_review, list only the versions the owner shared. "
+        "Use a draft_ref with propose_variations if can_compare is true. Reasons stay private.",
+        {"turn_ref": {"type": "string"}},
+    )
+    versions.input_schema["required"] = ["turn_ref"]
+
+    variation_tools = {}
+    if variations and variations.review is not character:
+        variations = None
+    if variations or any(item.variations for item in kept):
+        selection = {"turn_ref": {"type": "string"}, "draft_ref": {"type": "string"}}
+        for name, description, field in (
+            (
+                "propose_variations",
+                (
+                    "Use a draft_ref from inspect_character or list_kept_versions. Compare settings for less or more total "
+                    "travel of protected joints into and out of the pose. Never infer quality or contact. "
+                    "Follow one choice with inspect_proposal. This read leaves the draft unchanged."
+                ),
+                {"goal": {"type": "string", "enum": list(GOALS)}},
+            ),
+            (
+                "inspect_proposal",
+                (
+                    "Use a proposal_ref from propose_variations. Compare the same joints and source ticks "
+                    "in the original, current parent and proposal. Only the reviewer can apply a change."
+                ),
+                {"proposal_ref": {"type": "string"}},
+            ),
+        ):
+            offered = tool(name, description, selection | field)
+            offered.input_schema["required"] = list(selection | field)
+            variation_tools[name] = offered
     moment = tool(
         "cite_moment",
         "Cite the approved timing. The next sample and peak may differ. "
@@ -273,8 +311,23 @@ async def _serve(
                 ):
                     if offers_answer():
                         tools.append(answer)
-                        if character and character.available(connection, pending):
+                        active = character and character.available(connection, pending)
+                        if active:
                             tools.append(draft)
+                        rows = (
+                            current_versions(
+                                kept,
+                                connection,
+                                pending,
+                                connection.get_review().get("turn_ref"),
+                            )
+                            if kept
+                            else []
+                        )
+                        if rows:
+                            tools.append(versions)
+                        if (active and variations) or any(row["can_compare"] for row in rows):
+                            tools.extend(variation_tools.values())
                     tools.append(moment)
             if (
                 isinstance(pending, PendingReturn)
@@ -331,6 +384,29 @@ async def _serve(
             and args.keys() <= draft.input_schema["properties"].keys()
         ):
             result = character.read(connection, pending, **args)
+        elif (
+            params.name == versions.name
+            and kept
+            and offers_answer()
+            and args.keys() == {"turn_ref"}
+        ):
+            rows = current_versions(kept, connection, pending, args["turn_ref"])
+            result = (
+                {"status": "ready", "turn_ref": args["turn_ref"], "versions": rows}
+                if rows
+                else {
+                    "status": "unavailable",
+                    "next_step": "Check the shared versions with the owner.",
+                }
+            )
+        elif (
+            params.name in variation_tools
+            and offers_answer()
+            and args.keys() == variation_tools[params.name].input_schema["properties"].keys()
+        ):
+            reader = next((v for v in kept if v.review._ref == args["draft_ref"]), variations)
+            if reader:
+                result = reader.read(connection, pending, **args)
         elif (
             params.name == "model_comparison"
             and model
