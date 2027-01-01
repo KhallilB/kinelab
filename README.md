@@ -57,8 +57,16 @@ The sample time is 4/3 s. The complete candidate peaks at 210 s on sample 9.
 The shorter export omits that sample. Three paired windows come from two
 independent recordings. These readings alone cannot tell you the cause.
 
-Use `--stale --serve` to try a changed input. Restore the original example
-by restarting without `--stale`. Get a new turn before asking again.
+Ask “Is the evidence still current?” The question can be ready while the
+files have changed. Check `evidence.status` before quoting a result.
+Verification here covers the comparison files and declared intervals.
+Each measurement needs its own check.
+
+Try `--stale --serve` for a changed file or `--missing --serve` for a
+missing one. Restart without that flag to restore the original example.
+Use a new turn. To ask about a different project in the same chat,
+[try the two-clock loop](examples/trial-client.md#continue-after-checking-the-replay)
+in a fresh connection. Your chat host must support changing connections.
 
 To check the answer without chat, run these commands from the checkout.
 
@@ -1111,6 +1119,20 @@ For trimmed recordings, `map_pose` adds the lead-in before matching
 an exact source tick. Intermediate samples have no corresponding tick.
 Clock alignment alone cannot prove that a source observation exists.
 
+## Preview a motion profile
+
+Load an approved mapping with `MotionProfile.model_validate_json(data)`
+from `kinelab.events`. Supply its independently approved fingerprint,
+observation, coverage and trace to `preview_profile`. Use the profile clock
+for the selected tick. Anchor coordinates and tolerances use the frame's
+length unit. The preview does not solve contact geometry.
+
+Read `active`, `held`, `reason` and `warnings` before applying settings.
+For example, a single control can change color and posture. Declare the
+coupling. During a protected reach the preview holds posture while color
+can stay active. A root path or timing override stops the preview. The
+host checks provenance and decides whether to use the preview.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -1341,6 +1363,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP or `examples/investigate.py` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
@@ -1350,6 +1373,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Try a replacement export | [Chat or terminal](#try-another-export-in-the-same-chat) | MCP `preview_repeat` | Host selects the candidate and confirms saves separately | `unavailable` — recheck both mappings and grants |
 | Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |

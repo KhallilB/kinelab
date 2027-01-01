@@ -174,6 +174,48 @@ class Investigation:
     incomplete: Inspection
     selection: int
 
+    def incident(self, connection: ReviewConnection, **args) -> dict:
+        result = review_incident(connection, self.inspection.incidents, **args)
+        if result["status"] == "ready":
+            review = connection.get_review()
+            if review["status"] != "ready" or review["turn_ref"] != args["turn_ref"]:
+                return {"status": "unavailable"}
+            result["reading_scope"] = (
+                "Before and after are successive candidate readings. "
+                "inspect_check compares baseline and candidate only at the originally selected "
+                f"{review['unit']} {review['sample']}."
+            )
+        return result
+
+    def question(self, connection: ReviewConnection) -> dict:
+        review = connection.get_review()
+        if review["status"] != "ready":
+            return review
+        window = self.inspection.incidents.window
+        if (
+            review["project"] != window.project
+            or review["selection"] != window.interval_id
+            or review["evidence_revision"] != window.revision
+        ):
+            return {"status": "unavailable"}
+        check = connection.inspect_check(turn_ref=review["turn_ref"], check_id="coverage")
+        if connection.get_review() != review:
+            return {"status": "unavailable"}
+        summary = check.get("summary", check)
+        status = {
+            "matched": "verified",
+            "absent": "missing",
+            "stale": "stale",
+            "blocked": "blocked",
+        }.get(summary["status"], "unavailable")
+        review["evidence"] = {
+            "scope": "Comparison files and interval coverage only. Check each measurement separately.",
+            "status": status,
+            "code": summary.get("code", "check_unavailable"),
+            "next_step": summary.get("next_step", "Check access and reopen the review."),
+        }
+        return review
+
     def cite(self, connection: ReviewConnection, turn_ref: str) -> dict:
         try:
             return self._offer(connection, turn_ref)
@@ -296,22 +338,26 @@ class Investigation:
             },
             "baseline_peak": {
                 "sample": center - 1 + baseline_peak,
+                "seconds": str(pack.baseline.recording.events.samples[baseline_peak].seconds),
                 "baseline": float(rows[0][baseline_peak]),
                 "unit": row["unit"],
             },
             "peak": {
                 "sample": center - 1 + peak,
+                "seconds": str(pack.candidate.recording.events.samples[peak].seconds),
                 "candidate": float(rows[1][peak]),
                 "unit": row["unit"],
             },
             "incomplete": {"sample": center + 1, "candidate": None, "unit": row["unit"]},
             "limitation": f"The {event['maximum']} {event['unit']} limit is an inspection trigger only. The short export omits the last sample. Its value is unknown there. Source timing cannot establish cause.",
-            "next_step": "Only the reviewer can return to the original source frame.",
+            "next_step": f"Only the reviewer can return to {window.recording_id}, frame {center} ({window.revision}).",
         }
 
     def choose(self, connection, offer, *, accept: bool):
+        if accept is not True:
+            return _refuse()
         current = self.cite(connection, connection.get_review().get("turn_ref"))
-        if accept is not True or current["status"] != "ready" or current != offer:
+        if current["status"] != "ready" or current != offer:
             return _refuse()
         self.selection = current["original"]["sample"]
         return current
