@@ -1153,6 +1153,24 @@ coupling. During a protected reach the preview holds posture while color
 can stay active. A root path or timing override stops the preview. The
 host checks provenance and decides whether to use the preview.
 
+### Check the movement around a protected pose
+
+A draft can arrive at the required pose with a different step. In the
+synthetic reach the hand gap falls from 8 cm to zero. The original hand
+travels 3 cm between those samples and the draft travels 5 cm.
+
+With `kinelab.profile_motion`, declare a `MotionPlan` with the recording
+clock, joint keys, groups and protected intervals. Verify each source and
+map both evaluated streams into the approved frame first. Supply each as
+an `Evaluation` with the plan fingerprint and poses in clock order. Call
+`compare_motion(plan, reference, draft, approved=digest)` with the
+independently approved plan digest.
+
+Check the boundary ticks and the per-joint samples. A missing optional
+point leaves its gap and affected travel unknown. Missing required points
+or incompatible clocks stop comparison. These distances measure joint
+centers. They cannot establish surface contact or decide acceptability.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
