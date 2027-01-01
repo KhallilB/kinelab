@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 from dataclasses import replace
+from hashlib import sha256
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -72,6 +73,17 @@ async def test_first_tools_only_answer_matches_offline_and_granular_calls(tmp_pa
         assert answer["source"] == citation["window"]
         assert answer["frame"] == citation["original"]["sample"] == 8
         assert answer["seconds"] == citation["original"]["seconds"] == "4/3"
+        assert (
+            answer["next_sample"]
+            == citation["next_sample"]
+            == {
+                "sample": 9,
+                "seconds": "3/2",
+                "unit": "s",
+                "full_export": {"baseline": 150, "candidate": 210},
+                "short_export": {"baseline": None, "candidate": None},
+            }
+        )
         assert answer["incomplete"] == citation["incomplete"]
         assert answer["incomplete"]["candidate"] is None
         assert citation["limitation"] in answer["limitations"]
@@ -100,7 +112,7 @@ def test_recheck_after_citation_withholds_all_facts(tmp_path, monkeypatch, chang
         pending.inspection.incidents, can_inspect=lambda _: allowed or change != "access"
     )
     pending.inspection = replace(pending.inspection, incidents=incidents)
-    cite = pending.cite
+    cite = pending._citation
 
     def interrupt(*args):
         nonlocal allowed
@@ -118,7 +130,7 @@ def test_recheck_after_citation_withholds_all_facts(tmp_path, monkeypatch, chang
                 pending.inspection = replace(pending.inspection, load=lambda _: None)
         return offer
 
-    monkeypatch.setattr(pending, "cite", interrupt)
+    monkeypatch.setattr(pending, "_citation", interrupt)
     assert answer_review(connection, pending) == UNAVAILABLE
     assert not allowed and pending.selection == 9
 
@@ -174,7 +186,7 @@ def test_final_grant_cannot_revoke_other_evidence(tmp_path, monkeypatch, trigger
     launch, binding, pending = sample(tmp_path / "session")
     active = {"grouping": True, "short": True, "full": True}
     citations = 0
-    cite = pending.cite
+    cite = pending._citation
 
     def completed(*args):
         nonlocal citations
@@ -192,7 +204,7 @@ def test_final_grant_cannot_revoke_other_evidence(tmp_path, monkeypatch, trigger
             source, incidents=replace(source.incidents, can_inspect=lambda _: allowed(which))
         )
 
-    monkeypatch.setattr(pending, "cite", completed)
+    monkeypatch.setattr(pending, "_citation", completed)
     pending.grant_revision = lambda: int(not all(active.values()))
     pending.inspection = grant(pending.inspection, "full")
     pending.incomplete = grant(pending.incomplete, "short")
@@ -256,7 +268,23 @@ async def test_only_bound_investigation_offers_answer(tmp_path, monkeypatch, leg
             names = {t.name for t in (await session.list_tools()).tools}
             assert "cite_moment" in names
             assert ("answer_review" in names) is not legacy
+            args = {"turn_ref": connection.get_review()["turn_ref"]}
+            if legacy:
+                result = await session.call_tool("cite_moment", args)
+                assert not result.is_error and "next_sample" not in result.structured_content
+                assert result.structured_content["peak"]["candidate"] == 210
+                assert (
+                    pending.choose(connection, result.structured_content, accept=True)
+                    == result.structured_content
+                )
+            else:
+                for revision in (None, 1):
+                    epochs = iter((0, revision))
+                    pending.grant_revision = lambda epochs=epochs: next(epochs)
+                    result = await session.call_tool("cite_moment", args)
+                    assert result.is_error and "next_sample" not in result.structured_content
             pending.inspection = replace(pending.inspection)
+            assert (await session.call_tool("cite_moment", args)).is_error
             assert "answer_review" not in {t.name for t in (await session.list_tools()).tools}
             assert (await session.call_tool("answer_review", {})).is_error
             assert not (await session.call_tool("get_review", {})).is_error
@@ -462,3 +490,70 @@ def test_missing_export_needs_a_valid_group_grant(tmp_path, monkeypatch, bad_gro
     support = replace(binding.support, grouping=grouping, authorize=authorize)
     connection = ReviewConnection(launch, measurements=replace(binding, support=support))
     assert answer_review(connection, pending) == UNAVAILABLE
+
+
+@pytest.mark.parametrize("changed_after_citation", [False, True])
+def test_next_sample_after_an_earlier_peak(tmp_path, monkeypatch, changed_after_citation):
+    from kinelab.answer import answer_review
+    from kinelab.context import ReviewConnection
+    from kinelab.inspection_pack import Comparison
+
+    monkeypatch.syspath_prepend("examples")
+    from investigate import preview, sample, summary
+
+    launch, binding, pending = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    full = pending.inspection
+    original = full.load(full.incidents.window)
+    pack = Comparison.model_validate_json(original.model_dump_json().replace('"210"', '"0"'))
+    events = pack.candidate.recording.events
+    incidents = replace(
+        full.incidents,
+        load=lambda _: events,
+        events_sha256=sha256(events.model_dump_json().encode()).hexdigest(),
+    )
+    pending.inspection = replace(
+        full, incidents=incidents, digest=pack.digest(), load=lambda _: pack
+    )
+    if changed_after_citation:
+        cite = pending._citation
+
+        def change_last_sample(*args):
+            nonlocal pack
+            result = cite(*args)
+            if pack is not original:
+                assert result["next_sample"]["full_export"]["candidate"] == 0
+                pack = original
+            return result
+
+        monkeypatch.setattr(pending, "_citation", change_last_sample)
+        assert answer_review(connection, pending) == UNAVAILABLE
+        assert pack is original and pending.selection == 9
+        return
+    answer = answer_review(connection, pending)
+    citation = pending.cite(connection, answer["turn_ref"])
+    assert citation["peak"]["sample"] == 8
+    assert answer["next_sample"]["full_export"] == {"baseline": 150, "candidate": 0}
+    assert answer["next_sample"]["short_export"]["candidate"] is None
+    lines = summary(preview(connection, pending))
+    assert any(
+        "frame 9" in line and "3/2 s" in line and "candidate 0 s" in line for line in lines
+    )
+    assert pending.selection == 9
+
+
+def test_withdrawal_blocks_citation_and_return(tmp_path, monkeypatch):
+    from kinelab.context import ReviewConnection
+
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    turn = connection.get_review()["turn_ref"]
+    offer = pending.cite(connection, turn)
+    assert offer["status"] == "ready"
+    pending.grant_revision = lambda: None
+    assert pending.choose(connection, offer, accept=True)["status"] == "unavailable"
+    assert pending.selection == 9
+    assert pending.cite(connection, turn)["status"] == "unavailable"

@@ -71,9 +71,16 @@ checks. The fixed revision in this example is for its static fixture only.
 
 At sample 8 on recording-a, the arrival reading fell from 180 s to 120 s.
 The change is −60 s. This example prefers a higher value. The sample time
-is 4/3 s. The complete candidate peaks at 210 s on sample 9.
-The shorter export omits that sample. Three paired windows come from two
-independent recordings. These readings alone cannot tell you the cause.
+is 4/3 s. Three paired windows come from two independent recordings.
+These readings alone cannot tell you the cause.
+
+The first answer also checks the following frame. At sample 9 the
+recording clock reads 3/2 s. The full export has arrival readings of
+150 s for the baseline and 210 s for the candidate. The short export
+omits both readings. A missing reading is unknown only in that export.
+The peak happens to fall on sample 9 for this candidate. For other
+recordings use `next_sample` for the next reading and `cite_moment`
+for the peak.
 
 Ask “Is the evidence still current?” The question can be ready while the
 files have changed. Check `evidence.status` before quoting a result.
@@ -126,6 +133,20 @@ ref=$("$python" "$example" --save inconclusive --reason 'Review is incomplete.')
 Keep the directory and reference together to reopen this record.
 Closing chat doesn’t delete the record or the sheet. The separate
 scorecard and unlinked replay cannot verify this timing comparison.
+
+To [resume this decision in a fresh chat](examples/trial-client.md#resume-a-shared-decision-in-a-fresh-chat),
+share it from the same directory. Keep the reference in the host settings.
+
+```sh
+"$python" "$example" --share "$ref"
+"$python" "$example" --serve --decision "$ref"
+```
+
+Use the second line as the temporary client command with the values expanded.
+Ask “Why did the reviewer stop?” Then ask “What happened at the next frame?”
+The client can call `get_decision` and `answer_review` without arguments.
+To stop sharing, run `"$python" "$example" --revoke "$ref"` in the same
+directory. This stops future reads. Earlier replies may remain in the chat.
 
 ### See the positions behind the answer
 
@@ -1056,6 +1077,27 @@ Abstentions are separate. Retain the private `.closed` export, grants,
 assignments, database and original responses together on trusted storage.
 If approval changes after saving, the file may remain. Recheck before use.
 
+### Inspect one movement cue after closure
+
+An authorized analyst can compare one measured cue for correct and
+missed identifications. Keep the cases private. The difference is the
+mean for correct responses minus the mean for misses. Each recording
+counts once within each group. Abstentions stay separate. An empty
+group leaves the difference unknown.
+
+In `kinelab.forensics`, verify each recording against its original.
+Use `CueWindow.pin(source_sha256, events, tick=tick)` once per source.
+Build a `CuePlan` with the approved export digest, event, metric, unit
+and tuple of pins. Independently approve its fingerprint.
+
+Call `compare_cue(analysis, rows, plan, revision=revision, grant=grant, load=load)`.
+The host supplies verified event lists by window and returns the approved
+fingerprint only while the analyst has access. Advance a single revision
+atomically on every change to consent, evidence, closure and access,
+including regrant. Return `None` during updates. Without that guarantee,
+leave this check disabled. On `cue_unavailable`, recheck the grant and
+recordings. This is an exploratory comparison. It cannot explain a vote.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -1526,7 +1568,8 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
-| Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP or `examples/investigate.py` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| See a cited frame | [Synthetic replay](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
@@ -1556,7 +1599,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
-| Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
+| Read a shared choice | [Fresh chat](examples/trial-client.md#resume-a-shared-decision-in-a-fresh-chat) | MCP `get_decision` or local `--reopen` | Only the owner can share or withdraw the note | `decision_unavailable` — check sharing and reopen the approved review |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |

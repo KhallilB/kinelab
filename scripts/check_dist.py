@@ -31,6 +31,7 @@ MODULES = {
     "kinelab/event_list.py",
     "kinelab/execution.py",
     "kinelab/feedback.py",
+    "kinelab/forensics.py",
     "kinelab/ingest.py",
     "kinelab/hypothesis.py",
     "kinelab/layer_coverage.py",
