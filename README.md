@@ -1304,6 +1304,19 @@ The example uses 15 synthetic points and a 22-bone subset of
 The extra pivots and outlines illustrate the body. They can't establish
 contact. This example accepts no recordings and saves no votes.
 
+### Try your own model
+
+Select **Use model** in the viewer and choose a trusted local file up to
+32 MiB. Use a skinned GLB with VRM bone names or a VRM 1.0 humanoid map.
+Keep textures and geometry inside the file. The model needs a straight
+T-pose with Y up, the left arm pointing along positive X and both feet down.
+
+The viewer fits hip height and applies the example’s arm and leg rotations
+to both views. Different proportions can change where the hands and feet
+appear. Readings still come from the synthetic motion. The model stays
+in this page. **Remove model** or reload to return to the wireframes.
+If your chat client blocks file selection, open the offline page.
+
 ## Compare two reaches by eye
 
 When you need to judge motion, try this optional synthetic practice study

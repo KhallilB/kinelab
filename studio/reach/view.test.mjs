@@ -1,3 +1,4 @@
+import {checkModels,checkRetargeting} from './skin.test.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright'
@@ -31,6 +32,8 @@ for (const frame of [...data.left, ...data.right]) {
   }
 }
 
+await checkRetargeting([...data.left,...data.right])
+
 for (const graphics of [true,false]) {
   const browser = await chromium.launch({args:[graphics?'--enable-unsafe-swiftshader':'--disable-webgl']})
   try {
@@ -58,6 +61,11 @@ for (const graphics of [true,false]) {
     assert.equal(await time.inputValue(),'25')
     for (const clip of [data.left,data.right]) {
       assert.ok((await page.locator('#reading').textContent()).includes(clip[25][5][1].toFixed(2)))
+    }
+    assert.equal(await page.locator('#choose').isVisible(),graphics)
+    if(graphics) {
+      await page.locator('#three').click()
+      await checkModels(page,html)
     }
     await page.setViewportSize({width:320,height:650})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
