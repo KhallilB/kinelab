@@ -1,12 +1,13 @@
 # Kinelab
 
-Kinelab is a local toolkit for motion and animation research. It helps
-animators, developers and researchers agree on what to review and check
-what their tests covered.
+Use Kinelab to check a motion comparison in your existing chat or at the
+terminal. Ask what changed, where to check it and how many independent
+recordings support it. Kinelab checks the selected evidence locally.
+Your chat client decides how to present the answer.
 
-For example, an animator spots a foot sliding as a character stops. The team
-can list foot contact as a review topic and check that both test runs include
-the stop. They still inspect the movement in their own animation viewer.
+For example, if a foot slides during a stop, first check that both runs
+include the stop. Inspect the same sample in both versions before blaming
+the model. A difference alone cannot tell you what caused it.
 
 ## What you can do today
 
@@ -36,8 +37,11 @@ From the checkout with Python 3.12 or 3.13, preview the evidence first.
 
 ```sh
 uv sync --locked --extra mcp
-.venv/bin/python examples/investigate.py --json
+.venv/bin/python examples/investigate.py --answer
 ```
+
+The offline answer omits the session reference. Use `--json` instead of
+`--answer` to see each underlying check.
 
 Start this temporary stdio server from the same checkout. Use absolute
 paths if your client doesn’t expand shell variables.
@@ -46,19 +50,60 @@ paths if your client doesn’t expand shell variables.
 "$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve
 ```
 
-Start with `get_review`. Use its `turn_ref` for `inspect_check` and
-`inspect_support` with `check_id` set to `arrival`. Ask `cite_moment`
-for the source. Pass its `event_ref` and the same turn to `inspect_neighbors`.
-The client can read the evidence and suggest a next step. It can’t move
-the selection, record a decision or run a job.
+Ask “What changed at this stop, and where can I check it?” The client
+can call `answer_review` with no arguments. A ready answer includes both
+values, their difference, the preferred direction, a source frame, the
+recording count and the limits of the evidence. If unavailable, stop and
+check the selected review. Never reuse numbers from an earlier turn.
+
+Ask “What happens one frame later?” The client passes `turn_ref` and
+`follow_up.event_ref` to `inspect_neighbors` on the same connection.
+You can also check the individual sources with `get_review`, `cite_moment`,
+`inspect_check` and `inspect_support`. The last two take `arrival` as
+`check_id` in this example. These reads leave the selection and files
+unchanged. They cannot record a decision or start a job.
+
+A host can offer this combined read with `AnswerInvestigation`. Supply a
+single revision for the inputs and all permissions. Advance it atomically
+on every change, including withdrawal and regrant. Return `None` during
+updates. If your host cannot provide that guarantee, use the individual
+checks. The fixed revision in this example is for its static fixture only.
 
 At sample 8 on recording-a, the arrival reading fell from 180 s to 120 s.
-The sample time is 4/3 s. The complete candidate peaks at 210 s on sample 9.
-The shorter export omits that sample. Three paired windows come from two
-independent recordings. These readings alone cannot tell you the cause.
+The change is −60 s. This example prefers a higher value. The sample time
+is 4/3 s. Three paired windows come from two independent recordings.
+These readings alone cannot tell you the cause.
 
-Use `--stale --serve` to try a changed input. Restore the original example
-by restarting without `--stale`. Get a new turn before asking again.
+The first answer also checks the following frame. At sample 9 the
+recording clock reads 3/2 s. The full export has arrival readings of
+150 s for the baseline and 210 s for the candidate. The short export
+omits both readings. A missing reading is unknown only in that export.
+The peak happens to fall on sample 9 for this candidate. For other
+recordings use `next_sample` for the next reading and `cite_moment`
+for the peak.
+
+Ask “Is the evidence still current?” The question can be ready while the
+files have changed. Check `evidence.status` before quoting a result.
+Verification here covers the comparison files and declared intervals.
+Each measurement needs its own check.
+
+Ask “What can I still check?” If an export changed or went missing,
+the first reply explains how to restore it. Try `--stale --answer` or
+`--missing --answer` for the same advice offline. Both exit with code 1.
+
+Try `--without-frames --serve` to practice when the frames are unavailable.
+The first reply offers the timing check. Pass its `turn_ref` and
+`follow_up.check_id` to `inspect_check`. Stay on the same connection.
+Use `--without-frames --answer` to preview the advice offline.
+Hosts can set the loader to `kinelab.answer.missing_frames` only when
+the source is authorized and the provider is missing. If access changes,
+stop and check the selected review again.
+
+Try `--stale --serve` for a changed file or `--missing --serve` for a
+missing one. Restart without that flag to restore the original example.
+Use a new turn. To ask about a different project in the same chat,
+[try the two-clock loop](examples/trial-client.md#continue-after-checking-the-replay)
+in a fresh connection. Your chat host must support changing connections.
 
 To check the answer without chat, run these commands from the checkout.
 
@@ -88,6 +133,20 @@ ref=$("$python" "$example" --save inconclusive --reason 'Review is incomplete.')
 Keep the directory and reference together to reopen this record.
 Closing chat doesn’t delete the record or the sheet. The separate
 scorecard and unlinked replay cannot verify this timing comparison.
+
+To [resume this decision in a fresh chat](examples/trial-client.md#resume-a-shared-decision-in-a-fresh-chat),
+share it from the same directory. Keep the reference in the host settings.
+
+```sh
+"$python" "$example" --share "$ref"
+"$python" "$example" --serve --decision "$ref"
+```
+
+Use the second line as the temporary client command with the values expanded.
+Ask “Why did the reviewer stop?” Then ask “What happened at the next frame?”
+The client can call `get_decision` and `answer_review` without arguments.
+To stop sharing, run `"$python" "$example" --revoke "$ref"` in the same
+directory. This stops future reads. Earlier replies may remain in the chat.
 
 ## Ask about a stop in chat
 
@@ -364,6 +423,15 @@ Only the host can accept the offer. A host can retain the pending request
 in memory across clients. Restarting this example creates a new request.
 If the recording changes, keep the current frame and reopen the request.
 
+## Inspect the local installation
+
+From a synced checkout, run `.venv/bin/python examples/diagnostics.py`
+or add `--json`. Review versions, current directory access and the sample
+runner’s executable flag locally. A missing optional package leaves
+offline coverage checks available. An unknown version means the metadata
+couldn’t be verified. These checks neither load providers nor test a job.
+The report stays separate from chat. Inspect it before sharing.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -481,6 +549,28 @@ Call `get_review` and use the new turn with `inspect_check` for
 `coverage`. The reference grants no access. If the evidence changed,
 restore the original files. If permission expired, ask the host to
 approve the comparison again.
+
+### Try another export in the same chat
+
+Ask “Would the next export fit this comparison?” Start the temporary
+server below and use `get_review`, then `preview_repeat` with its
+`turn_ref`. The host picks the new export. Chat can inspect the preview
+but cannot save it.
+
+```sh
+.venv/bin/python examples/repeat_comparison.py --serve
+```
+
+Use `--json` instead of `--serve` to check the result locally. The new
+export matches three samples. Add `--clock` to see the changed timebase
+or `--missing` to see why one missing sample blocks the comparison.
+
+To keep a separate compatibility snapshot, use `--save` in a trusted
+directory and confirm once with `y`. A blocked preview needs no prompt.
+The JSON links to the original comparison and leaves it intact. It
+contains no new score. Each example starts a temporary project, so its
+parent reference expires on exit. A persistent host must retain the
+original project and approved mappings and provide stable reads.
 
 ### Ask a local MCP client for the same counts
 
@@ -837,6 +927,36 @@ Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
 
+### Ask what the study still needs
+
+As the study owner, ask “Which recordings should we collect next?”
+Then ask “What’s missing for group 1?” Start one temporary stdio server.
+
+```sh
+uv run --locked --extra mcp python examples/study_supply.py --serve
+```
+
+Use `study_supply` with no arguments. Pass the returned `turn_ref` and
+`group` number for a follow-up. The first group has 2 of 8 study sources
+and 2 of 5 controls. Collect 6 study recordings and check the 3 missing
+controls separately. The pools overlap. Replace shared recordings in one
+pool and recheck both before assigning trials.
+
+For the same answer in the terminal, omit `--serve`. Use `--json` for
+structured counts. This synthetic example always plays the owner.
+A real host must bind the report and live owner check to one connection.
+Provide unmatched examples separately. After access returns, ask for a
+fresh overview. Raters cannot read this report. No call creates assignments.
+
+## Inspect a pair of synthetic reaches
+
+Run `python examples/reach.py > reaches.json` from the checkout.
+The file contains two 60-frame clips, `left` and `right`, at 30 fps.
+Each frame has 15 points in metres, with Y pointing up. Compare wrist
+height at index 5 and the fixed feet at indices 11 and 14, starting at
+zero. One reach starts six frames later. This is a practice pair.
+It contains no participant results or answer key.
+
 ## Reopen a blind sequence
 
 Run `uv run --locked python examples/blind_trials.py` to create and reopen
@@ -852,6 +972,29 @@ source labels and answer key on the server.
 The two raters see opposite sides for each source. Each sees the candidate
 on the left three times. Repeated frames count against the reuse cap and
 add no trials. This example collects no responses.
+
+## Compare two reaches by eye
+
+When you need to judge motion, try this optional synthetic practice study
+from a checkout. Use a WebGL 2 browser on a trusted machine. Anyone on the
+machine can use the same disposable session while the server is running.
+
+```sh
+npm --prefix studio ci --ignore-scripts
+npm --prefix studio run build
+uv run --locked --extra study python examples/blind_host.py
+```
+
+Open http://127.0.0.1:8000/ in one tab. Press **Play**, pause, then choose
+**Reach at 1 s**. Both figures show frame 30. Turn the view or use the
+arrow keys on the slider. Choose **Left** or **Right**, then
+**Finish practice**. Practice records no vote.
+
+On a scored pair, choose a side and press **Save choice**. Wait for the
+confirmed choice. If the reply is lost, use **Check progress** before
+trying again. **Skip and take a break** leaves this pair unanswered.
+**Resume** returns to it. Reloading keeps confirmed votes while the host
+runs. Stop with Ctrl+C to discard the session.
 
 ## Save a blind rating
 
@@ -880,6 +1023,70 @@ If a reply goes missing, send the same choice again or resume.
 A different choice returns `choice_conflict` and keeps the original.
 For `resume_required`, check the store and resume. For `access_denied`,
 ask the host to check the session.
+
+### Check the control trial first
+
+A study owner can use `kinelab.controls.ControlTrial` with the same
+rating host. Predeclare separate control and scored recordings, the
+minimum number of independent sources and the largest allowed imbalance
+in `ControlProtocol`. Supply a current grant with the verified stimulus
+digest, approved protocol and both pairs of run IDs.
+
+1. Serve `trial.collect()` through `rating_app` for the control round.
+2. Call `trial.review()`. Incomplete or too few independent recordings
+   give `insufficient`. An excess of votes for one side or one reference
+   for any rater gives `failed`. Neither result opens scoring.
+3. Review the evidence. For a passing round, the owner can include the
+   result fingerprint in the grant. Serve only assignments returned by
+   `trial.release()`. A late withdrawal may leave a private assignment
+   on disk. Never serve it directly.
+
+Changed answers, stimuli or rules require another check. A passing
+control says nothing about which movement people prefer.
+
+### Close a fixed panel
+
+The study owner can use `kinelab.analysis` to count each source once.
+Before collection choose `AnalysisPlan(design, "realism")` for preference
+or `AnalysisPlan(design, "identification", labels)` for accuracy with a
+fixed tuple of labels. Build the trial with `plan.protocol` and approve
+its fingerprint. Complete the control and scored rounds.
+
+With `analysis = StudyAnalysis(plan, trial)`, call `analysis.preview()`
+and compare the digest with the independently approved export. Only then
+call `analysis.close(approved_export=digest)`. To check it again, use
+`analysis.reopen(approved_export=digest)`. For identification, supply
+`identifications=rows` to all three calls. Each row in that tuple is an
+`Identification(rater, token, label)`. An explicit `None` counts as
+incorrect. A missing response blocks the result.
+
+The effect averages the per-source fractions. The 95% bound assumes
+independent recordings and applies only to these raters. Confusion rows
+follow the true labels and columns follow responses in plan order.
+Abstentions are separate. Retain the private `.closed` export, grants,
+assignments, database and original responses together on trusted storage.
+If approval changes after saving, the file may remain. Recheck before use.
+
+### Inspect one movement cue after closure
+
+An authorized analyst can compare one measured cue for correct and
+missed identifications. Keep the cases private. The difference is the
+mean for correct responses minus the mean for misses. Each recording
+counts once within each group. Abstentions stay separate. An empty
+group leaves the difference unknown.
+
+In `kinelab.forensics`, verify each recording against its original.
+Use `CueWindow.pin(source_sha256, events, tick=tick)` once per source.
+Build a `CuePlan` with the approved export digest, event, metric, unit
+and tuple of pins. Independently approve its fingerprint.
+
+Call `compare_cue(analysis, rows, plan, revision=revision, grant=grant, load=load)`.
+The host supplies verified event lists by window and returns the approved
+fingerprint only while the analyst has access. Advance a single revision
+atomically on every change to consent, evidence, closure and access,
+including regrant. Return `None` during updates. Without that guarantee,
+leave this check disabled. On `cue_unavailable`, recheck the grant and
+recordings. This is an exploratory comparison. It cannot explain a vote.
 
 ## Preview an experiment
 
@@ -1089,6 +1296,20 @@ For trimmed recordings, `map_pose` adds the lead-in before matching
 an exact source tick. Intermediate samples have no corresponding tick.
 Clock alignment alone cannot prove that a source observation exists.
 
+## Preview a motion profile
+
+Load an approved mapping with `MotionProfile.model_validate_json(data)`
+from `kinelab.events`. Supply its independently approved fingerprint,
+observation, coverage and trace to `preview_profile`. Use the profile clock
+for the selected tick. Anchor coordinates and tolerances use the frame's
+length unit. The preview does not solve contact geometry.
+
+Read `active`, `held`, `reason` and `warnings` before applying settings.
+For example, a single control can change color and posture. Declare the
+coupling. During a protected reach the preview holds posture while color
+can stay active. A root path or timing override stops the preview. The
+host checks provenance and decides whether to use the preview.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -1105,6 +1326,22 @@ the same. The check compares every sample with the project’s maximum.
 A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
+
+## Check an imported measurement
+
+Use `kinelab.metric_parity.check_parity` to compare an approved reference
+with an import. Supply a `Fixture` for each run, the pinned comparison
+reader and the two independently approved receipt hashes in that order.
+Each receipt must cover both `observations` and `basis` outputs.
+
+First check the unit, direction, eligible count and denominator in each
+window. A change to the measurement rules gives a basis mismatch. Compare
+the original numbers within tolerance before rounding them for display.
+An interval with no eligible frames has no value.
+
+For example, the toe can stay still in all four frames while the heel
+moves 24 mm. A near-still toe is a proxy. Check contact separately before
+drawing a conclusion about support. The original scorer owns that measurement.
 
 ## Count training examples before mining
 
@@ -1316,10 +1553,12 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
+| Check an imported measurement | Python only | `kinelab.metric_parity` | Pin both receipts and supply both measurement rules | `basis_mismatch` — reconcile definitions before comparing values |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
-| Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP or `examples/investigate.py` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
+| Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
@@ -1329,7 +1568,9 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Try a replacement export | [Chat or terminal](#try-another-export-in-the-same-chat) | MCP `preview_repeat` | Host selects the candidate and confirms saves separately | `unavailable` — recheck both mappings and grants |
 | Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
@@ -1348,10 +1589,13 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
-| Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
+| Read a shared choice | [Fresh chat](examples/trial-client.md#resume-a-shared-decision-in-a-fresh-chat) | MCP `get_decision` or local `--reopen` | Only the owner can share or withdraw the note | `decision_unavailable` — check sharing and reopen the approved review |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
+| Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
+| Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
+| Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
