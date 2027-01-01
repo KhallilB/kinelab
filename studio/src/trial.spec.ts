@@ -152,3 +152,24 @@ test('both views stay visible with keyboard controls at 400% zoom', async ({page
     expect((await button(page,name).boundingBox())!.y).toBeGreaterThanOrEqual(canvas!.y+canvas!.height)
   }
 })
+
+test('a practice break stops playback and sends no choice', async ({page}) => {
+  const votes:string[] = []
+  page.on('request',request => { if(request.url().endsWith('/ratings')) votes.push(request.url()) })
+  await page.goto('/')
+  await expect(button(page,'Play')).toBeFocused()
+  await button(page,'Play').press('Enter')
+  await expect(page.getByRole('slider')).not.toHaveValue('0')
+  await button(page,'Pause').press('Space')
+  await page.getByLabel('Left',{exact:true}).press('Space')
+  await button(page,'Take a break').press('Enter',{timeout:2000})
+  await expect(button(page,'Resume')).toBeFocused()
+  await expect(page.getByRole('status')).toContainText('withdraw')
+  await expect(page.locator('canvas')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(button(page,'Play')).toBeFocused()
+  await expect(page.getByRole('slider')).toHaveValue('0')
+  await expect(button(page,'Finish practice')).toBeDisabled()
+  await page.close()
+  expect(votes).toEqual([])
+})

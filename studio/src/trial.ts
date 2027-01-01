@@ -1,87 +1,9 @@
 import { initJsPsych, type JsPsych } from 'jspsych'
-import { stage, type Pair } from './stage'
-import '@kb.ui/css/styles.css'
-import '../../examples/kinelab.css'
-import './trial.css'
+import type { Pair } from './stage'
+import { button, playback, post, status, view } from './playback'
 
-const status = document.querySelector<HTMLElement>('[role=status]')!
-let view: ReturnType<typeof stage>
 let practiced = false
 let complete = false
-
-async function post(path: string, body = {}) {
-  const response = await fetch(path, {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(body), signal:AbortSignal.timeout(15000), redirect:'error',
-  })
-  if (!response.ok) throw Error()
-  return response.json()
-}
-
-function button(parent: HTMLElement, text: string, action: () => void, primary = false) {
-  const control = document.createElement('button')
-  control.className = 'kb-button'
-  control.dataset.variant = primary ? 'primary' : 'secondary'
-  control.textContent = text
-  control.onclick = action
-  parent.append(control)
-  return control
-}
-
-function playback(root: HTMLElement, pair: Pair) {
-  view ??= stage()
-  root.innerHTML = `
-    <div class="frames"><span></span><span></span></div>
-    <div class="stage"></div>
-    <input aria-label="Frame" type="range" min="0" max="59" value="0">
-    <div class="controls"></div>`
-  root.querySelector('.stage')!.append(view.canvas)
-  const slider = root.querySelector('input')!
-  const labels = root.querySelectorAll('span')
-  const controls = root.querySelector<HTMLElement>('.controls')!
-  let frame = 0, angle = 0, animation = 0
-  function draw() {
-    view.draw(pair,frame,angle)
-    slider.value = String(frame)
-    labels[0].textContent = 'Left · Frame ' + frame
-    labels[1].textContent = 'Right · Frame ' + frame
-  }
-  function pause() {
-    cancelAnimationFrame(animation)
-    animation = 0
-    play.textContent = 'Play'
-  }
-  function seek(value: number) {
-    pause()
-    frame = Math.max(0,Math.min(59,value))
-    draw()
-  }
-  const play = button(controls,'Play',() => {
-    if (animation) return pause()
-    if (frame === 59) seek(0)
-    play.textContent = 'Pause'
-    const start = performance.now() - frame*1000/pair.fps
-    function tick(now: number) {
-      frame = Math.min(59,Math.max(frame, Math.floor((now-start)*pair.fps/1000)))
-      draw()
-      if (frame === 59) pause()
-      else animation = requestAnimationFrame(tick)
-    }
-    animation = requestAnimationFrame(tick)
-  },true)
-  slider.oninput = () => seek(slider.valueAsNumber)
-  button(controls,'Previous frame',() => seek(frame-1))
-  button(controls,'Next frame',() => seek(frame+1))
-  button(controls,'Reach at 1 s',() => seek(30))
-  button(controls,'Turn left',() => { angle -= Math.PI/6; draw() })
-  button(controls,'Turn right',() => { angle += Math.PI/6; draw() })
-  button(controls,'Reset view',() => { angle = 0; draw() })
-  const resize = new ResizeObserver(draw)
-  resize.observe(view.canvas)
-  draw()
-  play.focus()
-  return () => { pause(); resize.disconnect() }
-}
 
 class Reach {
   static info = { name:'reach', version:'1.0.0', parameters:{} }
@@ -107,9 +29,6 @@ class Reach {
       const practice = !practiced && count === 0
       const token = practice ? 'practice' : next.token
       const pair: Pair = await post('/stimulus',{token})
-      if (pair.fps !== 30 || ![pair.left,pair.right].every(side => side.length === 60 &&
-        side.every(frame => frame.length === 15 && frame.every(point =>
-          point.length === 3 && point.every(Number.isFinite))))) throw Error()
       status.textContent = practice ? 'Practice · Your choice won’t be recorded.' :
         'Pair ' + (count+1) + ' · ' + count + ' saved'
       const stop = playback(root,pair)
@@ -157,9 +76,10 @@ class Reach {
           recover('Couldn’t confirm your choice. Check progress before trying again.')
         }
       },true)
-      if (!practice) button(choices,'Skip and take a break',() => {
+      button(choices,practice ? 'Take a break' : 'Skip and take a break',() => {
         leave()
-        status.textContent = 'This pair is unanswered. Resume to return to this pair.'
+        const result = practice ? 'No practice choice was saved.' : 'This pair is unanswered.'
+        status.textContent = result + ' Resume here or close the tab to leave. Saved choices remain. Contact the study organizer to withdraw.'
         button(root,'Resume',advance,true).focus()
       })
       submit.disabled = true

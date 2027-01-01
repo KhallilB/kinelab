@@ -1,0 +1,30 @@
+main { max-width: 51rem; padding-block: 1.5rem; font-variant-numeric: tabular-nums }
+.pair, nav, fieldset { display:flex; flex-wrap:wrap; gap:1rem }
+.trace { flex:1 1 14rem; border-top:2px solid var(--cobalt); padding-block:.5rem }
+.trace svg { width:100%; max-height:8rem; color:var(--cobalt); display:block }
+.trace h3 { margin:0 }
+.pin { margin-block:1.5rem }
+h1 { font-size:clamp(2.1rem, 4vw, 3.25rem); max-width:32ch; margin-top:.5em }
+nav { align-items:flex-end; margin-top:1rem }
+nav select, nav button { min-height:2.75rem; border-color:var(--muted) }
+#follow, .kb-button { background:var(--cobalt); color:var(--paper); border:1px solid var(--cobalt) }
+.pair { margin-block:1rem .5rem }
+.trace:first-child { border-color:var(--muted) }
+.trace:first-child svg { color:var(--muted) }
+.editor { border-block:1px solid var(--rule); padding-top:.75rem; margin-top:1rem }
+.editor label { color:var(--ink) }
+details code { font-size:.9rem }
+button { max-width:100%; white-space:normal; overflow-wrap:anywhere }
+label, button, select, summary { min-height:2.75rem; font:inherit; cursor:pointer }
+label { display:block }
+button, select, input[type=text] {
+  color:var(--ink); background:var(--paper); border:1px solid currentColor;
+  padding:.5rem; border-radius:.35rem; margin-block:.3rem; font:inherit
+}
+input[type=text] { display:block; width:100%; box-sizing:border-box; cursor:text }
+fieldset { min-width:0; border:0; padding:0 }
+summary { color:var(--cobalt); font-weight:600 }
+.reason { white-space:pre-wrap }
+#selection { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+:focus-visible { outline:3px solid var(--cobalt); outline-offset:3px }
+[hidden] { display:none !important }

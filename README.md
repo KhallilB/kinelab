@@ -13,6 +13,8 @@ the model. A difference alone cannot tell you what caused it.
 
 - [Investigate one stop](#follow-one-stop-from-chat-to-the-source). Check a changed
   reading, its source and the number of independent recordings in one chat.
+- [Keep asking about that stop](examples/one_chat.md). Check a character
+  draft, a separate model study and a shared reason on one connection.
 - [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
   question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
@@ -190,6 +192,144 @@ rebuild the page.
 Anyone on this computer can read the static example while it is served.
 Keep it separate from rating sessions. For live data a host must check
 access again on every open.
+
+### Try a character change at the cited stop
+
+In the paired view, choose **Try a character change**. Check **Lean
+forward** and step back once. At sample 7 the head positions differ by 0.148 m. Choose
+**Contact · 8** to see posture held at the reach. **Wider silhouette**
+changes the blue torso without moving joint centers. The grid under the
+courier marks the recorded body position.
+
+Use **Between samples** and **Save draft** to download the settings at
+5/4 s. Try **Open draft** after a reload, or use the terminal command
+below with the downloaded file. The static example recognizes the unchanged
+files for these four times and two switches. Use the terminal for other
+times. **Return to recording** keeps the draft in this tab until reload.
+
+Keep the original recording. Try a different lean on a synthetic courier
+attached to the runner. The joints come from a demonstration rig. The
+recording supplies the runner and ball positions. The rig cannot show
+whether the real motion improved.
+
+```sh
+draft="$(mktemp -d)/courier.json"
+.venv/bin/python examples/character_draft.py --lean 1 --seconds 5/4 --save "$draft"
+.venv/bin/python examples/character_draft.py --open "$draft" --step 1 --width 1
+.venv/bin/python examples/character_draft.py --open "$draft" --reset
+```
+
+At 5/4 s there is no measured pose. Step to sample 8 to see why the reach
+holds posture while the silhouette can change. Compare travel on the way
+in and out. The last two commands preview changes. Use a new filename
+with `--save` to keep one.
+
+The host passes its approved citation and current review to
+`inspect_draft`. It supplies the trusted rig and evaluator and updates the
+revision when any input changes. Keep the draft local. If the recording
+or profile changes, reopen the current citation and start a new draft.
+
+### Ask about a draft in chat
+
+Use the synthetic draft you just saved. Review the settings and timing
+first. Start the temporary server with that file and its approved digest.
+Keep both in the host command, outside the conversation.
+
+```sh
+digest=$(shasum -a 256 "$draft" | cut -d ' ' -f1)
+"$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve --draft "$draft" "$digest"
+```
+
+Ask “What changed when I leaned forward?” Then ask “What happened at the
+reach? Did the head stop moving?” Keep the viewer closed. At sample 8
+the head positions match, but the head traveled 1 m in the original and
+about 1.011 m in the draft since sample 7. At the first sample, travel
+from the previous sample is unknown. No measured pose exists at 5/4 s.
+
+The client calls `answer_review`, then `inspect_character` with the same
+`turn_ref`. For a closer look it adds the returned `draft_ref` and one
+listed `sample`. Ask about sample 7 to check the 0.148 m gap. These reads
+cannot move the viewer, change settings or approve a version.
+
+If the tool disappears, check the file and citation before starting a new
+connection. Use a trusted local directory. Replacing the file ends this
+approval even if you put the old bytes back. A live host must advance its
+permission revision on each change, including reapproval.
+
+To see the movement, open the original draft in the paired view. Step to
+the suggested sample. A host with the current `CharacterReview` can also
+call `reopen(detail)` after you choose a frame. It rechecks the full reply
+and returns draft text for **Open draft**. A stale reply leaves your file
+untouched. A new session needs a fresh reply.
+
+### Ask for a smaller or larger movement
+
+Use the same approved draft and a single chat. The host adds
+`--variations` to allow a small comparison. Leave it off to inspect
+only the current draft. With the synthetic lean example, ask “Which
+allowed change reduces travel at the reach?” Then ask “How far does
+the head move into that pose in each version?”
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve   --draft "$draft" "$digest" --variations
+```
+
+The client uses the turn and draft references from `inspect_character`
+with `propose_variations`. Choose `less_travel` or `more_travel`. The
+two options change one setting each. Pass the selected `proposal_ref`
+with the same turn and draft to `inspect_proposal`. A repeat uses the
+existing result. You can still ask about the original stop.
+
+The ranking adds distances for protected joints going into and out of
+the reach. A smaller total says nothing about contact or perceived
+quality. Inspect the individual distances and ticks. Only you can
+change the draft. If the file changes, approve the new version and
+start a fresh connection.
+
+To check the same result without a viewer, use a new directory. Run
+these commands in the checkout with the same draft path and digest.
+
+```sh
+out=$(mktemp -d)
+.venv/bin/python examples/investigate.py --draft "$draft" "$digest"   --propose less_travel > "$out/result.json"
+.venv/bin/python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["request"]))'   < "$out/result.json" > "$out/request.json"
+.venv/bin/python examples/investigate.py --draft "$draft" "$digest"   --replay-proposals "$out/request.json" > "$out/again.json"
+cmp "$out/result.json" "$out/again.json"
+```
+
+### Keep a version for another session
+
+[Ask about a kept version in a fresh chat](examples/one_chat.md#resume-from-a-kept-version)
+without sharing your reason. To check the decision offline, use the
+steps below.
+
+You can record a decision about the head movement into the reach.
+Start with an absolute path to the approved synthetic draft. Use a
+trusted private folder and keep the latest receipt separately.
+
+```sh
+py="$PWD/.venv/bin/python"
+examples="$PWD/examples"
+folder=$(mktemp -d)
+cd "$folder"
+"$py" "$examples/kept.py" --draft "$draft" "$digest" --preview
+```
+
+Check the original and draft distances at ticks 7 and 8. To keep
+this example, give a one-line reason of up to 240 characters.
+
+```sh
+receipt=$(printf '%s\n' 'Compare this reach again.' | \
+  "$py" "$examples/kept.py" --draft "$draft" "$digest" --choose Keep --after new)
+"$py" "$examples/kept.py" --draft "$draft" "$digest" --show "$receipt"
+```
+
+The folder holds the decision and reason in plain text. To change
+the decision, repeat the save with `--after "$receipt"` and choose
+`Revise`, `Discard` or `Keep`. Save the new receipt. The earlier
+records stay on disk. A stale receipt stops the next write. If
+reopening fails, restore the complete folder and the original draft
+before retrying. A receipt alone cannot recover missing records.
 
 ## Ask about a stop in chat
 
@@ -512,6 +652,101 @@ also match the plan.
 
 The command compares the values in three TOML files. Verify the source
 data and scoring tool before comparing scores.
+
+## Save a reason for a character choice
+
+Inspect the courier's hand across two short recordings in this separate
+synthetic example. Each tick is 1/30 s. The first recording reverses
+direction in the original and both variations. In the last recording,
+only the turn variation reverses. A distance alone cannot tell you which
+way the hand moved. Compare the three positions in centimeters.
+
+```sh
+choices=$(mktemp -d)
+.venv/bin/python examples/character_choices.py "$choices" turn
+.venv/bin/python examples/character_choices.py "$choices" turn --recording last --side exit --after empty --save Revise --note "Check the change of direction"
+.venv/bin/python examples/character_choices.py "$choices" turn --history
+```
+
+Use `--after empty` only for a new history. Otherwise inspect `--history`
+and use its last reference with `--after`. Keep, Revise and Discard
+each append a local record. None change the character or delete a version. Use `--open` with the returned
+reference instead of `--history` to check that choice and its two ticks.
+If a reply is lost, check history before saving again. If another choice
+arrived first, review it and decide whether your note still applies.
+
+Use a trusted folder. The example uses one fixed reviewer. A host must
+verify the reviewer, restrict access to the history and advance the
+permission revision whenever the inputs or permissions change.
+
+### Ask why a variation was rejected
+
+Use a new folder and the synthetic hand comparison. Preview the measurements
+before sharing. The example approves all three sets of positions in the last
+recording for one session. Sharing the choice is optional.
+
+```sh
+choices=$(mktemp -d)
+.venv/bin/python examples/character_choices.py "$choices" turn
+.venv/bin/python examples/character_choices.py "$choices" turn --recording last --side exit --after empty --save Discard --note "The hand doubles back on the way out."
+```
+
+To share that choice, set `ref` to the returned reference in your terminal.
+Run the first command below yourself. Give a temporary stdio client the second
+command with the paths expanded.
+
+```sh
+.venv/bin/python examples/character_follow_up.py "$choices" turn last --share "$ref"
+"$PWD/.venv/bin/python" "$PWD/examples/character_follow_up.py" "$choices" turn last --serve
+```
+
+Ask “Why did the reviewer reject this version? Does the original do it too?”
+The client uses the current turn from `get_review` for
+`inspect_character_choice` and `inspect_hand_measurements`.
+Only the turn variation doubles back at ticks 20–22. That observation
+cannot establish a cause. Chat cannot save a decision.
+
+In another terminal, use the same folder to withdraw the note.
+
+```sh
+.venv/bin/python examples/character_follow_up.py "$choices" turn last --revoke
+```
+
+Ask what can still be verified. New reads can check the positions.
+They cannot retrieve the choice or the note. A chat may retain earlier
+answers. Start a fresh connection after sharing again.
+
+### Reopen the exact hand movement
+
+Use this optional offline page to compare motion and write a reason yourself.
+From the checkout, use the same trusted `choices` directory. Open the
+resulting file in your browser. Keep the page local because it includes
+your saved notes, including ones you haven’t shared.
+
+```sh
+.venv/bin/python examples/character_note.py "$choices" > note.html
+```
+
+Choose **Inspect the last reversal**. Compare the two traces or read the
+positions in centimeters. The bold segment shows the selected interval.
+Under **Add a note**, choose **Keep**, **Revise** or **Discard** and
+enter a reason. Change recordings and return to find your unfinished
+note. Reloading the page clears unfinished notes.
+
+**Download draft** requests a file. It leaves history unchanged. Check
+the file, then replace `FILE` with its path and run these commands.
+
+```sh
+.venv/bin/python examples/character_note.py "$choices" --import-note FILE
+.venv/bin/python examples/character_note.py "$choices" > note.html
+```
+
+Look for `saved` and a reference. Reload the page, open the entry under
+**Saved reasons** and choose **Show saved pin**. Earlier decisions are
+read-only. If you see `stale_decision`, keep the downloaded reason,
+rebuild the page and review the newer choice before making a new one.
+If you see `invalid_draft`, check the file and download the draft again.
+Importing a note never grants chat access.
 
 ## Compare saved runs
 
@@ -1069,6 +1304,28 @@ trying again. **Skip and take a break** leaves this pair unanswered.
 **Resume** returns to it. Reloading keeps confirmed votes while the host
 runs. Stop with Ctrl+C to discard the session.
 
+## Recognize a movement in a blind trial
+
+Use the same browser and installation as [the paired study](#compare-two-reaches-by-eye).
+This separate example is for one participant on a trusted machine.
+Anyone on the machine can answer while the host is running.
+
+```sh
+(cd studio && node_modules/.bin/vite build roster)
+uv run --locked --extra study python examples/identify.py
+```
+
+Open http://127.0.0.1:8017/ in one tab. Choose **Play** to see a reach
+and a dip. **Next subject** cycles through six examples. Select a name
+and **Finish practice**. This choice does not count.
+
+On a scored movement, use the arrow keys to select a name or **Not sure**
+to abstain. Tab to **Save choice** and press Enter. Check the saved count.
+If you lose the reply, choose **Resume** before answering again. Reloading
+returns to the next unanswered movement. Stop with Ctrl+C to discard the
+session. Restart for a new order. If the roster check fails, restore the
+original example and build again.
+
 ## Save a blind rating
 
 A local host with the `study` extra can resume a rater's next trial
@@ -1496,6 +1753,41 @@ point leaves its gap and affected travel unknown. Missing required points
 or incompatible clocks stop comparison. These distances measure joint
 centers. They cannot establish surface contact or decide acceptability.
 
+### Compare one change at a time
+
+Ask for less or more total travel into and out of a protected pose.
+The [two-recording example](src/kinelab/test_profile_proposals.py) has two
+choices. One gives 6 cm and one gives 10 cm. Reversing the goal reverses
+the order. Neither score tells you whether contact looks right.
+
+The host supplies a verified original, current parent, settings, plan,
+permission revision and local evaluator in `ProposalContext`. Apply the
+profile’s active settings at each source tick. Keep the host request
+separate from the reply.
+
+```python
+from kinelab.profile_proposals import propose, request_proposals, verify_reply
+
+request = request_proposals(host, "try-1", "less_travel")
+reply = propose(host, request)
+checked = verify_reply(host, request, reply.model_dump(mode="json"))
+for choice in checked.candidates:
+    print(choice.control, choice.value, choice.reason)
+```
+
+Each alternative changes one control to a different allowed endpoint.
+Equal totals sort by control name, then value. The default limit is eight
+choices and 64 recording evaluations per search. Verification repeats the
+search. Missing sides withhold the entire ranking. A stale request needs
+a fresh parent and approval.
+
+Only after review, the host can call
+`save_preview(root, current, request, reply.model_dump(mode="json"))`.
+Use a trusted local store and a callback that returns the current context.
+Use a fresh request ID per project for each new question. Retrying an
+accepted reply returns its reference without evaluating it again.
+A preview never changes the selected character or records a decision.
+
 ### Follow one character across recordings
 
 The courier moves from the first slot to the third. The draft hand moves
@@ -1806,6 +2098,11 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Compare allowed changes | [Draft alternatives](#ask-for-a-smaller-or-larger-movement) | MCP `propose_variations` and `inspect_proposal` or `--propose` | Approve the draft and choose any edit | `unavailable` — check access and reopen the current draft |
+| Check a shared character choice | [Hand comparison](#ask-why-a-variation-was-rejected) | MCP `inspect_character_choice` and `inspect_hand_measurements` | Approve the recording and choose whether to share one note | `unavailable` — check positions separately or reconnect after approval |
+| Ask about a character change | [Draft in chat](#ask-about-a-draft-in-chat) | MCP `inspect_character` | Approve the draft and choose whether to open a frame | `unavailable` — check the recording and start a fresh review |
+| Save a reason | [Hand comparison](#reopen-the-exact-hand-movement) | `character_note.py --import-note` | Review and import the choice yourself | `stale_decision` — reopen history before making a new choice |
+| Try a character change | [Paired view and local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
 | Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
@@ -1817,6 +2114,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Compare one setting | [Bounded alternatives](#compare-one-change-at-a-time) | Python `request_proposals` and `propose` | Approve the host request and any saved preview | `stale_request` — recheck the parent and request fresh options |
 | Follow a character | [Two recordings](#follow-one-character-across-recordings) | Python `compare_character` | Approve the original and all required recordings | `unknown_transition` — check the measurements and request a current citation |
 | Measure changes around a pose | [Protected poses](#check-the-movement-around-a-protected-pose) | Python `compare_motion` | Approve the plan and both mappings | `incompatible_profiles` — check the profiles and frame before comparing |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
@@ -1845,6 +2143,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
+| Recognize a movement | [Local practice](#recognize-a-movement-in-a-blind-trial) | Participant only | Choose or abstain yourself | `roster_mismatch` — restore the approved example and rebuild |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Restore a study | [Synthetic drill](#restore-an-open-panel-in-isolation) | Python `backup_study` and `restore_study` | Reconcile later writes and withdrawals | `recovery_unavailable` — check the backup and retry in a fresh directory |
 | Withdraw from a panel | [Study host](#withdraw-from-a-panel) | `Withdrawal` in Python | Participant confirms the notice | `withdrawal_unavailable` — verify both grants and the restored panel |
