@@ -1,10 +1,16 @@
+from runpy import run_path
+
 import pytest
 from pydantic import ValidationError
 
 from kinelab.authority import Event, IntervalRule, IntervalTrace, Trace
 from kinelab.events import Anchor, Control, MotionProfile, preview_profile
 from kinelab.observed_motion import MotionObservation, Timebase
-from kinelab.test_observed_motion import COVERAGE, ROBOT, STOP
+
+observations = run_path("src/kinelab/test_observed_motion.py")
+COVERAGE = observations["COVERAGE"]
+ROBOT = observations["ROBOT"]
+STOP = observations["STOP"]
 
 HANDOFF = {
     **STOP,
