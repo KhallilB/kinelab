@@ -1388,6 +1388,25 @@ point leaves its gap and affected travel unknown. Missing required points
 or incompatible clocks stop comparison. These distances measure joint
 centers. They cannot establish surface contact or decide acceptability.
 
+### Follow one character across recordings
+
+The courier moves from the first slot to the third. The draft hand moves
+less on entry (2 cm versus 7 cm) and more on exit (4 cm versus 1 cm).
+Try the [two recordings](src/kinelab/test_character_cohort.py).
+
+In `kinelab.character_cohort`, pin the original appearance and a motion
+plan per recording in a `CohortPlan`. Use recording IDs as coverage
+windows. Verify both appearances and the evaluated lineups independently.
+Call `compare_character(plan, original, draft, approved=digest)` with the
+approved plan digest. A draft can have a parent other than the original.
+
+Check `result.coverage` and `result.status` before ranking. Restore missing
+samples or recordings for `incomplete`. A pose held across the entire clip
+can leave no transition to measure (`not_applicable`). For `measured`,
+use `result.reopen(result.worst.citation)` to check the largest absolute
+change, its direction and the sample pair. Less travel alone cannot tell
+you which motion to keep.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -1646,6 +1665,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Follow a character | [Two recordings](#follow-one-character-across-recordings) | Python `compare_character` | Approve the original and all required recordings | `unknown_transition` — check the measurements and request a current citation |
 | Measure changes around a pose | [Protected poses](#check-the-movement-around-a-protected-pose) | Python `compare_motion` | Approve the plan and both mappings | `incompatible_profiles` — check the profiles and frame before comparing |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
