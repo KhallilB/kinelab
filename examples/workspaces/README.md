@@ -32,25 +32,14 @@ with code 0.
 
 ## Switch projects offline
 
-From the root, generate the page and open `workspace.html` in your browser.
-Keep it beside the examples. You can use the same optional
-[KBUI styles](../../CONTRIBUTING.md#preview-review-questions) as the review page.
+Run each preview from the repository root.
 
 ```sh
-uv run --locked python examples/workspace.py > workspace.html
+uv run --locked kinelab workspace examples/workspaces/movement.toml --json
+uv run --locked kinelab workspace examples/workspaces/layers.toml --json
 ```
 
-1. Open **Reviews** in **movement**. Choose the question about the stop.
-   Visit **Research** and return to **Reviews**. Your choice stays selected.
-2. Choose **Download question JSON**. The file lists that question, its
-   project and the sample revisions. It grants no access and records no result.
-3. Choose **layers** in the project list. Open **Reviews**. You’ll see
-   **Loop seam** with no earlier selection. Try **blank** for an empty project.
-
-You can also choose a sample file. Try `movement.toml`. Cancel the switch
-and use **Review switch** to reopen it. Only exact copies of the approved
-samples can open. An unknown file leaves the current review in place.
-
-The generated page contains all three public samples. With scripts off,
-you can read their questions as text. Removing a project from the live
-page can’t recall a saved page or a downloaded copy.
+Both projects use the review ID `wrap`. In **movement** it asks about a
+sliding foot. In **layers** it means **Loop seam**. Use the new project's
+list after each switch. To [ask about a stop in chat](../../README.md#ask-about-a-stop-in-chat),
+start a session with the approved launch file.
