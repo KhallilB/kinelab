@@ -1,10 +1,14 @@
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 from runpy import run_path
 
 import pytest
 
 from kinelab.authority import AuthorityPolicy
-from kinelab.model_review import Playback, ReviewPlan, Source, compare_models
+from kinelab.model_review import Playback, Report, ReviewPlan, Source, compare_models
 from kinelab.observed_motion import Timebase
 from kinelab.training_run import inspect_checkpoint, train_step
 
@@ -276,3 +280,28 @@ def test_changed_bytes_with_identical_values_do_not_match_recording_pin(tmp_path
     assert data["0"].digest == playback.digest
     with pytest.raises(ValueError, match="recording_changed"):
         compare_models(tmp_path, plan, **options)
+
+
+def test_example_compares_both_cohorts_and_removes_temporary_runs(tmp_path):
+    pytest.importorskip("scipy")
+    script = Path("examples/model_review.py").resolve()
+
+    def command(*args):
+        return subprocess.check_output(
+            [sys.executable, str(script), *args],
+            cwd=tmp_path,
+            env={**os.environ, "TMPDIR": str(tmp_path)},
+            text=True,
+        )
+
+    report = Report.model_validate_json(command("--json"))
+    assert command() == report.text() + "\n"
+    development, validation = report.cohorts
+    assert (development.split, validation.split) == ("development", "validation")
+    assert development.effect < 0 < validation.effect
+    assert report.recommendation == "withheld"
+    assert (report.kept_lookahead, report.candidate_lookahead, report.control) == (0, 1, "mean")
+    for cohort in report.cohorts:
+        assert (cohort.sources, cohort.comparisons) == (2, 6)
+        assert all(row.control is not None for row in cohort.rows)
+    assert not list(tmp_path.iterdir())

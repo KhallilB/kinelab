@@ -1203,6 +1203,20 @@ a new run. Retrying that step will stop at the saved attempt marker.
 
 ## Compare two saved models
 
+Try the synthetic comparison in a temporary store.
+
+```sh
+uv run --locked --extra analysis python examples/model_review.py
+uv run --locked --extra analysis python examples/model_review.py --json
+```
+
+The candidate reduces mean absolute error by about 0.896 on development
+data and increases it by 1.625 on validation data. Each split has two
+independent recordings and six noise trials. The recommendation stays
+`withheld`. Check the validation rows and the untouched signal before
+judging the average. Event checks are inapplicable in this scalar example.
+Each command trains fresh synthetic models and removes the temporary store.
+
 Use `compare_models` with a new, dedicated evaluation directory containing
 the `kept` and `candidate` checkpoint stores. Freeze both references, the
 development and validation groups, original recording digests and playback
