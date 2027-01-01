@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from hashlib import sha256
+from html import escape
 
 from pydantic import Field
 
@@ -11,6 +12,7 @@ from .event_list import WindowRef, _call_host, _Model
 from .layer_coverage import LayerClock
 from .pairing import Identifier
 from .recording import RecordingEvidence, _Coordinate, _validate
+from .review_page import _page
 from .review_queue import IncidentReview, _stop, review_incident
 
 
@@ -164,3 +166,81 @@ def _inspect(connection, source, turn_ref, event_ref):
 
 def inspect_neighbors(connection, source, *, turn_ref, event_ref):
     return _inspect(connection, source, turn_ref, event_ref)[0]
+
+
+def _panel(side, reading, pack, unit):
+    if reading is None:
+        return f"<section><h3>{side}</h3><p>Source gap</p></section>"
+    marks = []
+    lines = []
+    for label in ("body", "object"):
+        xyz = reading[label]
+        if xyz is None:
+            lines.append(f"{label} gap")
+            continue
+        x, y, _ = xyz
+        lines.append(f"{label} ({', '.join(map(str, xyz))}) {unit}")
+        if label == "body":
+            marks.append(
+                f'<rect x="{x - 0.13}" y="{y - 0.13}" width=".26" height=".26" fill="var(--cobalt,#14508a)"/>'
+            )
+        else:
+            marks.append(f'<circle cx="{x}" cy="{y}" r=".12" fill="var(--amber,#a63404)"/>')
+    if reading["layers"]:
+        lines.append(
+            " · ".join(
+                f"{name} {frame if frame is not None else 'gap'}"
+                for name, frame in reading["layers"].items()
+            )
+        )
+    return (
+        f'<section><h3>{side}</h3><svg width="100%" aria-hidden="true" viewBox="0 0 {pack.width} {pack.height}">'
+        '<path d="M0 1H8 M0 2H8 M0 3H8 M2 0V4 M4 0V4 M6 0V4" transform="scale('
+        f'{pack.width / 8} {pack.height / 4})" stroke="currentColor" opacity=".2" '
+        'stroke-width=".02" stroke-dasharray=".06 .08"/>'
+        f'<g transform="translate(0 {pack.height}) scale(1 -1)">'
+        '<path d="M0.3 .3 h1" stroke="currentColor" stroke-width=".04"/>'
+        f"{''.join(marks)}</g></svg><p>{'<br>'.join(map(escape, lines))}</p></section>"
+    )
+
+
+def contact_sheet(connection, source, *, turn_ref, event_ref):
+    result, pack = _inspect(connection, source, turn_ref, event_ref)
+    if pack is None:
+        raise ValueError(result["next_step"])
+    unit = result["unit"]
+    rates = ", ".join(f"{name} {fps} fps" for name, fps in result["fps"].items())
+    parts = ['<div class="frames">']
+    for label, row in zip(("Before", "Event", "After"), result["frames"], strict=True):
+        time = f"{row['seconds']} s" if row["seconds"] is not None else "time unknown"
+        tick = row["source_tick"] if row["source_tick"] is not None else "gap"
+        parts.append(
+            f'<div class="moment"><h2>{label} · sample {row["sample"]}</h2>'
+            f'<p>Tick {tick} · {time}</p><div class="views">'
+        )
+        for side in ("baseline", "candidate"):
+            parts.append(_panel(side.title(), row[side], pack, unit))
+        parts.append(
+            f"</div><details><summary>Check estimate at sample {row['sample']}</summary>"
+        )
+        if row["planned"]:
+            planned = ", ".join(f"{name} {index}" for name, index in row["planned"].items())
+            parts.append(f"<p>Planned frames {escape(planned)}</p>")
+        if row["estimate"] is None:
+            parts.append("<p>Estimate unknown. Uncertainty unknown.</p>")
+        else:
+            xyz = ", ".join(map(str, row["estimate"]))
+            parts.append(
+                f"<p>Estimate ({xyz}) {unit}. Uncertainty {row['uncertainty']} {unit}.</p>"
+            )
+        parts.append("</details></div>")
+    return _page(
+        f"Compare {result['event']} · sample {result['frames'][1]['sample']}",
+        f"Source positions ({', '.join(result['axes'])}) in {unit}. "
+        f"Shared view {pack.width} × {pack.height} {unit}. Bar 1 {unit}. "
+        "Square for body, circle for object. Estimates refer to the candidate object. "
+        f"Observed layers · {rates}.",
+        "".join(parts) + "</div>",
+        title="Contact sheet",
+        context=f"Revision · {result['revision']}",
+    )

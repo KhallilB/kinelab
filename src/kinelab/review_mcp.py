@@ -8,11 +8,12 @@ from pathlib import Path
 
 from .action_tools import ActionSession, ApprovedAction
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
+from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
 from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
-from .review_return import PendingReturn
+from .review_return import Investigation, PendingReturn
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -26,16 +27,18 @@ async def serve(
     launch: Path,
     *,
     measurements: MeasurementReview | None = None,
+    decision: SharedDecision | None = None,
     job: JobReview | None = None,
     action: ApprovedAction | None = None,
     resume: Resume | None = None,
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
-    pending: PendingReturn | None = None,
+    pending: PendingReturn | Investigation | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
     await _serve(
         connection,
+        decision=decision,
         job=job,
         action=action,
         incidents=incidents,
@@ -47,11 +50,12 @@ async def serve(
 async def _serve(
     connection: ReviewConnection,
     *,
+    decision: SharedDecision | None = None,
     job: JobReview | None = None,
     action: ApprovedAction | None = None,
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
-    pending: PendingReturn | None = None,
+    pending: PendingReturn | Investigation | None = None,
 ) -> None:
     try:
         from mcp import MCPError, stdio_server, types
@@ -112,7 +116,7 @@ async def _serve(
     )
     review = tool(
         "get_review",
-        "Read the selected question and turn_ref. Completeness describes interval coverage. "
+        "Read the selected question and turn_ref. Ready and complete describe the question and declared intervals. Report evidence status separately. "
         "Check each measurement separately before quoting it.",
         {},
     )
@@ -133,6 +137,8 @@ async def _serve(
         {"turn_ref": {"type": "string"}, "event_ref": {"type": "string"}},
     )
     neighbors.input_schema["required"] = ["turn_ref", "event_ref"]
+    if isinstance(pending, Investigation):
+        inspection = pending.inspection
     if inspection:
         incidents = inspection.incidents
     check_fields = {
@@ -160,12 +166,17 @@ async def _serve(
     moment = tool(
         "cite_moment",
         "Cite the approved event at two source times in seconds. Missing measurements are unknown. "
-        "Only the reviewer can open the later frame.",
+        "Only the reviewer can choose to open a frame.",
         {"turn_ref": {"type": "string"}},
     )
     moment.input_schema["required"] = ["turn_ref"]
     resource = types.Resource(name="Current review", uri=URI, mime_type="application/json")
     prompt = types.Prompt(name="review_moment", arguments=[])
+
+    def question():
+        if isinstance(pending, Investigation):
+            return pending.question(connection)
+        return connection.get_review()
 
     def available():
         return connection.get_review()["status"] == "ready"
@@ -177,14 +188,28 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if decision and decision.read(connection)["status"] == "ready":
+                tools.append(
+                    tool(
+                        "get_decision",
+                        "Read the shared choice, evidence and open questions.",
+                        {},
+                    )
+                )
             if actions and actions.available():
                 tools.extend(item for item, _ in action_tools.values())
             if permitted(connection, incidents):
                 tools.append(incident)
                 if inspection:
                     tools.append(neighbors)
+                if (
+                    isinstance(pending, Investigation)
+                    and connection.support_id()
+                    and permitted(connection, pending.incomplete.incidents)
+                ):
+                    tools.append(moment)
             if (
-                pending
+                isinstance(pending, PendingReturn)
                 and pending.cite(connection, connection.get_review().get("turn_ref"))["status"]
                 == "ready"
             ):
@@ -192,7 +217,9 @@ async def _serve(
             if can_read_job(connection, job):
                 tools.append(status)
             if connection.can_inspect():
-                tools.extend((inspect, reply))
+                tools.append(inspect)
+                if connection._coverage:
+                    tools.append(reply)
                 if check_id := connection.support_id():
                     support = tool(
                         "inspect_support",
@@ -207,7 +234,7 @@ async def _serve(
         args = params.arguments or {}
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
-            result = connection.get_review()
+            result = question()
         elif params.name in action_tools:
             item, handler = action_tools[params.name]
             if args.keys() == item.input_schema["properties"].keys():
@@ -219,7 +246,12 @@ async def _serve(
             <= args.keys()
             <= incident.input_schema["properties"].keys()
         ):
-            result = review_incident(connection, incidents, **args)
+            if isinstance(pending, Investigation):
+                result = pending.incident(connection, **args)
+            else:
+                result = review_incident(connection, incidents, **args)
+        elif params.name == "get_decision" and decision and not args:
+            result = decision.read(connection)
         elif (
             params.name == neighbors.name
             and inspection
@@ -234,7 +266,11 @@ async def _serve(
             result = connection.inspect_support(**args)
         elif params.name == inspect.name and args.keys() == check_fields.keys():
             result = connection.inspect_check(**args)
-        elif params.name == reply.name and args.keys() == reply_fields.keys():
+        elif (
+            params.name == reply.name
+            and connection._coverage
+            and args.keys() == reply_fields.keys()
+        ):
             result = connection.prepare_reply(**args)
         elif (
             params.name == overview.name
@@ -252,7 +288,7 @@ async def _serve(
         return types.ListResourcesResult(resources=[resource] if available() else [])
 
     async def read_resource(ctx, params):
-        result = connection.get_review() if params.uri == URI else None
+        result = question() if params.uri == URI else None
         if not result or result["status"] != "ready":
             raise MCPError(types.INVALID_PARAMS, "Review unavailable.")
         item = types.TextResourceContents(

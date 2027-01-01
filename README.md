@@ -10,6 +10,8 @@ the stop. They still inspect the movement in their own animation viewer.
 
 ## What you can do today
 
+- [Investigate one stop](#follow-one-stop-from-chat-to-the-source). Check a changed
+  reading, its source and the number of independent recordings in one chat.
 - [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
   question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
@@ -23,6 +25,77 @@ the stop. They still inspect the movement in their own animation viewer.
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
   `kinelab preflight` to get the same results in a format tools can read.
+
+## Follow one stop from chat to the source
+
+Ask “What changed at this stop?” Then ask “Can I check the original?
+How many independent recordings support that?” This synthetic example
+uses one read-only MCP connection. It needs no file access from the client.
+
+From the checkout with Python 3.12 or 3.13, preview the evidence first.
+
+```sh
+uv sync --locked --extra mcp
+.venv/bin/python examples/investigate.py --json
+```
+
+Start this temporary stdio server from the same checkout. Use absolute
+paths if your client doesn’t expand shell variables.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve
+```
+
+Start with `get_review`. Use its `turn_ref` for `inspect_check` and
+`inspect_support` with `check_id` set to `arrival`. Ask `cite_moment`
+for the source. Pass its `event_ref` and the same turn to `inspect_neighbors`.
+The client can read the evidence and suggest a next step. It can’t move
+the selection, record a decision or run a job.
+
+At sample 8 on recording-a, the arrival reading fell from 180 s to 120 s.
+The sample time is 4/3 s. The complete candidate peaks at 210 s on sample 9.
+The shorter export omits that sample. Three paired windows come from two
+independent recordings. These readings alone cannot tell you the cause.
+
+Ask “Is the evidence still current?” The question can be ready while the
+files have changed. Check `evidence.status` before quoting a result.
+Verification here covers the comparison files and declared intervals.
+Each measurement needs its own check.
+
+Try `--stale --serve` for a changed file or `--missing --serve` for a
+missing one. Restart without that flag to restore the original example.
+Use a new turn. To ask about a different project in the same chat,
+[try the two-clock loop](examples/trial-client.md#continue-after-checking-the-replay)
+in a fresh connection. Your chat host must support changing connections.
+
+To check the answer without chat, run these commands from the checkout.
+
+```sh
+.venv/bin/python examples/investigate.py
+.venv/bin/python examples/investigate.py --return
+.venv/bin/python examples/investigate.py --sheet stop.html
+```
+
+For Kinelab styling, use the [optional styles](#compare-the-frames-around-contact).
+The first command leaves sample 9 selected. The second requests sample 8.
+Open the optional sheet and press Tab then Enter to step to sample 9.
+Press Tab twice then Enter to return. Use a new filename for each sheet.
+
+To record your own choice, set the example path from the checkout.
+Run the save in a new trusted directory. Only use the example reason
+if it matches your judgment.
+
+```sh
+python="$PWD/.venv/bin/python"
+example="$PWD/examples/investigate.py"
+cd "$(mktemp -d)" || exit 1
+ref=$("$python" "$example" --save inconclusive --reason 'Review is incomplete.')
+"$python" "$example" --reopen "$ref"
+```
+
+Keep the directory and reference together to reopen this record.
+Closing chat doesn’t delete the record or the sheet. The separate
+scorecard and unlinked replay cannot verify this timing comparison.
 
 ## Ask about a stop in chat
 
@@ -105,8 +178,22 @@ the same turn and event references. The candidate moves from 3 to 4 to
 a 5 N maximum. The object is one metre farther right than the baseline.
 There is no estimate at contact.
 
-To inspect the candidate alone, seek to sample 8 in Rerun after running
-`uv run --locked --extra recording python examples/inspect_neighbors.py --record candidate.rrd`.
+For a visual check, save the same evidence to a new local file.
+Open it from the checkout to use the [optional styles](#inspect-the-first-measurement-change).
+
+```sh
+uv run --locked python examples/inspect_neighbors.py --sheet contact.html
+```
+
+Press Tab twice and Enter to check the estimate at sample 8. Compare the
+two layer indices with their planned frames. The candidate lacks a back
+observation at sample 9. Add `--gap` and choose a new filename to see a
+missing sample. A saved page remains readable after access changes.
+Keep it in an approved location.
+
+For the candidate alone, use `--record candidate.rrd` instead of
+`--sheet contact.html` with the recording extra. Seek to displayed
+sample 8 in Rerun. The text and chat checks work without the viewer.
 
 ### Follow a number back to both runs
 
@@ -221,6 +308,41 @@ Try `--case missing` to see what to restore. With `--case denied`,
 `--case stale` or `--case unsupported`, stop and follow the recovery
 step. The terminal checks the same permission. The example uses a fixed
 synthetic request and saves no transcript.
+
+### Ask why someone rejected a change
+
+Prepare a synthetic decision in a fresh local directory. Start in the checkout.
+Only the operator runs the save and share commands. The client should have
+access to tools alone.
+
+```sh
+uv sync --locked --extra mcp
+python="$PWD/.venv/bin/python"
+demo="$PWD/examples/share_decision.py"
+cd "$(mktemp -d)"
+"$python" "$demo"
+```
+
+The draft shows a shorter delay, an earlier arrival and a changed required
+event. A separate scorecard passed. The reported replay is unlinked and
+the study is pending. The example blocks keeping this change. To try a
+rejection, save it and share it for local reading.
+
+```sh
+ref=$("$python" "$demo" --save reject)
+"$python" "$demo" --share "$ref"
+"$python" "$demo" --read "$ref" --json
+```
+
+Run `"$python" "$demo" --serve "$ref"` in that directory as a temporary
+stdio server. Ask “Why was the change rejected and what is still open?”
+A new client can call `get_decision` with no arguments. The model cannot
+save or share the note. The host must grant access to all cited evidence.
+
+Close the client and run `"$python" "$demo" --revoke "$ref"` from the same
+directory to stop further reads. Revoking access leaves the saved decision
+and any copies in place. This example uses synthetic permissions and
+reopens the same fixtures each time. No experiment runs.
 
 ### Check a later frame in chat
 
@@ -702,6 +824,27 @@ Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
 
+### Ask what the study still needs
+
+As the study owner, ask “Which recordings should we collect next?”
+Then ask “What’s missing for group 1?” Start one temporary stdio server.
+
+```sh
+uv run --locked --extra mcp python examples/study_supply.py --serve
+```
+
+Use `study_supply` with no arguments. Pass the returned `turn_ref` and
+`group` number for a follow-up. The first group has 2 of 8 study sources
+and 2 of 5 controls. Collect 6 study recordings and check the 3 missing
+controls separately. The pools overlap. Replace shared recordings in one
+pool and recheck both before assigning trials.
+
+For the same answer in the terminal, omit `--serve`. Use `--json` for
+structured counts. This synthetic example always plays the owner.
+A real host must bind the report and live owner check to one connection.
+Provide unmatched examples separately. After access returns, ask for a
+fresh overview. Raters cannot read this report. No call creates assignments.
+
 ## Reopen a blind sequence
 
 Run `uv run --locked python examples/blind_trials.py` to create and reopen
@@ -717,6 +860,34 @@ source labels and answer key on the server.
 The two raters see opposite sides for each source. Each sees the candidate
 on the left three times. Repeated frames count against the reuse cap and
 add no trials. This example collects no responses.
+
+## Save a blind rating
+
+A local host with the `study` extra can resume a rater's next trial
+after a lost reply. Keep the assignment store and database private.
+Reopen the same assignments on restart. Issue each rater only their own
+fresh bearer token from `app.state.sessions[rater]` through a trusted
+channel. Keep these tokens out of chat, URLs and logs.
+
+```python
+import uvicorn
+from kinelab.ratings import rating_app
+
+app = rating_app(database, assignments)
+uvicorn.run(app, host="127.0.0.1", port=8000, proxy_headers=False)
+```
+
+Run one worker. Send `Origin: http://127.0.0.1:8000` and
+`Authorization: Bearer <session>` with both requests. POST to
+`/resume` for the saved count and next blind trial. POST to `/ratings`
+with the trial's `token` and a `choice` of `left` or `right` as JSON.
+Only advance after a confirmed save or a resume. A null next trial
+means the sequence is complete.
+
+If a reply goes missing, send the same choice again or resume.
+A different choice returns `choice_conflict` and keeps the original.
+For `resume_required`, check the store and resume. For `access_denied`,
+ask the host to check the session.
 
 ## Preview an experiment
 
@@ -1073,6 +1244,41 @@ the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
 check whether the trainer ran and account for the cost before starting
 a new run. Retrying that step will stop at the saved attempt marker.
 
+## Compare two saved models
+
+Try the synthetic comparison in a temporary store.
+
+```sh
+uv run --locked --extra analysis python examples/model_review.py
+uv run --locked --extra analysis python examples/model_review.py --json
+```
+
+The candidate reduces mean absolute error by about 0.896 on development
+data and increases it by 1.625 on validation data. Each split has two
+independent recordings and six noise trials. The recommendation stays
+`withheld`. Check the validation rows and the untouched signal before
+judging the average. Event checks are inapplicable in this scalar example.
+Each command trains fresh synthetic models and removes the temporary store.
+
+Use `compare_models` with a new, dedicated evaluation directory containing
+the `kept` and `candidate` checkpoint stores. Freeze both references, the
+development and validation groups, original recording digests and playback
+digests in a `ReviewPlan`. The host approves its fingerprint and supplies the
+reader, predictor and any required movement evidence. The host must identify
+related recordings and re-encoded copies.
+
+The synthetic reader uses space-separated numeric samples. Compare each
+model with the same noise, untouched input and endpoints. Check each peak
+at both models' worst frames. When the candidate sees future samples,
+include a moving average with the same context. Count independent sources
+separately from repeated noise trials.
+
+Install the `analysis` extra for the statistical check. A missing cohort,
+a required control without a result or a worse peak withholds the
+recommendation. Even `human_review` leaves the kept model unchanged.
+If the attempt stops after reservation, reconcile `evaluation.used`
+before approving another evaluation. Keep the original store intact.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1131,10 +1337,13 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
+| Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
-| Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
+| Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
+| Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP or `examples/investigate.py` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
@@ -1162,8 +1371,11 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare CSV and Parquet | [Local sample](#reuse-the-profile-for-parquet) | `replay_parquet` in Python | Approve every part and its order | `stale_input` — recheck the whole inventory |
 | Replay a mapping | Terminal | `preview-csv --profile` | Supply the approved profile and digest | `schema_changed` or `stale_mapping` — review the columns and profile |
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
+| Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
+| Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
+| Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
