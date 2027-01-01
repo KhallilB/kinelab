@@ -929,6 +929,26 @@ A different choice returns `choice_conflict` and keeps the original.
 For `resume_required`, check the store and resume. For `access_denied`,
 ask the host to check the session.
 
+### Check the control trial first
+
+A study owner can use `kinelab.controls.ControlTrial` with the same
+rating host. Predeclare separate control and scored recordings, the
+minimum number of independent sources and the largest allowed imbalance
+in `ControlProtocol`. Supply a current grant with the verified stimulus
+digest, approved protocol and both pairs of run IDs.
+
+1. Serve `trial.collect()` through `rating_app` for the control round.
+2. Call `trial.review()`. Incomplete or too few independent recordings
+   give `insufficient`. An excess of votes for one side or one reference
+   for any rater gives `failed`. Neither result opens scoring.
+3. Review the evidence. For a passing round, the owner can include the
+   result fingerprint in the grant. Serve only assignments returned by
+   `trial.release()`. A late withdrawal may leave a private assignment
+   on disk. Never serve it directly.
+
+Changed answers, stimuli or rules require another check. A passing
+control says nothing about which movement people prefer.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -1168,6 +1188,22 @@ A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
 
+## Check an imported measurement
+
+Use `kinelab.metric_parity.check_parity` to compare an approved reference
+with an import. Supply a `Fixture` for each run, the pinned comparison
+reader and the two independently approved receipt hashes in that order.
+Each receipt must cover both `observations` and `basis` outputs.
+
+First check the unit, direction, eligible count and denominator in each
+window. A change to the measurement rules gives a basis mismatch. Compare
+the original numbers within tolerance before rounding them for display.
+An interval with no eligible frames has no value.
+
+For example, the toe can stay still in all four frames while the heel
+moves 24 mm. A near-still toe is a proxy. Check contact separately before
+drawing a conclusion about support. The original scorer owns that measurement.
+
 ## Count training examples before mining
 
 Use `TrainingPool.freeze` in Python to count distinct usable windows per
@@ -1378,6 +1414,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
+| Check an imported measurement | Python only | `kinelab.metric_parity` | Pin both receipts and supply both measurement rules | `basis_mismatch` — reconcile definitions before comparing values |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
@@ -1417,6 +1454,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
+| Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
