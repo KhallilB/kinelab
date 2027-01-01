@@ -482,6 +482,28 @@ Call `get_review` and use the new turn with `inspect_check` for
 restore the original files. If permission expired, ask the host to
 approve the comparison again.
 
+### Try another export in the same chat
+
+Ask “Would the next export fit this comparison?” Start the temporary
+server below and use `get_review`, then `preview_repeat` with its
+`turn_ref`. The host picks the new export. Chat can inspect the preview
+but cannot save it.
+
+```sh
+.venv/bin/python examples/repeat_comparison.py --serve
+```
+
+Use `--json` instead of `--serve` to check the result locally. The new
+export matches three samples. Add `--clock` to see the changed timebase
+or `--missing` to see why one missing sample blocks the comparison.
+
+To keep a separate compatibility snapshot, use `--save` in a trusted
+directory and confirm once with `y`. A blocked preview needs no prompt.
+The JSON links to the original comparison and leaves it intact. It
+contains no new score. Each example starts a temporary project, so its
+parent reference expires on exit. A persistent host must retain the
+original project and approved mappings and provide stable reads.
+
 ### Ask a local MCP client for the same counts
 
 The host chooses a trusted catalog and one comparison. From the repository
@@ -1329,6 +1351,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Try a replacement export | [Chat or terminal](#try-another-export-in-the-same-chat) | MCP `preview_repeat` | Host selects the candidate and confirms saves separately | `unavailable` — recheck both mappings and grants |
 | Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
