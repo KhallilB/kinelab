@@ -148,6 +148,18 @@ The client can call `get_decision` and `answer_review` without arguments.
 To stop sharing, run `"$python" "$example" --revoke "$ref"` in the same
 directory. This stops future reads. Earlier replies may remain in the chat.
 
+### Check the positions without a viewer
+
+From the checkout, run `.venv/bin/python examples/replay.py`. At sample
+8 the recorded ball positions are one metre apart. Pass the `selection`
+value for sample 9 as the only argument to reopen that frame in a fresh
+process. The `illustration` and `hand` fields describe an invented rig
+example. The recording supplies only runner and ball positions.
+
+For a live review, pass the current connection, approved investigation,
+turn and citation to `kinelab.replay_view.replay`. Check access on every
+open. A saved selection alone grants no access.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
@@ -1370,6 +1382,24 @@ coupling. During a protected reach the preview holds posture while color
 can stay active. A root path or timing override stops the preview. The
 host checks provenance and decides whether to use the preview.
 
+### Check the movement around a protected pose
+
+A draft can arrive at the required pose with a different step. In the
+synthetic reach the hand gap falls from 8 cm to zero. The original hand
+travels 3 cm between those samples and the draft travels 5 cm.
+
+With `kinelab.profile_motion`, declare a `MotionPlan` with the recording
+clock, joint keys, groups and protected intervals. Verify each source and
+map both evaluated streams into the approved frame first. Supply each as
+an `Evaluation` with the plan fingerprint and poses in clock order. Call
+`compare_motion(plan, reference, draft, approved=digest)` with the
+independently approved plan digest.
+
+Check the boundary ticks and the per-joint samples. A missing optional
+point leaves its gap and affected travel unknown. Missing required points
+or incompatible clocks stop comparison. These distances measure joint
+centers. They cannot establish surface contact or decide acceptability.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -1661,6 +1691,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
@@ -1670,6 +1701,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Measure changes around a pose | [Protected poses](#check-the-movement-around-a-protected-pose) | Python `compare_motion` | Approve the plan and both mappings | `incompatible_profiles` — check the profiles and frame before comparing |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Try a replacement export | [Chat or terminal](#try-another-export-in-the-same-chat) | MCP `preview_repeat` | Host selects the candidate and confirms saves separately | `unavailable` — recheck both mappings and grants |
