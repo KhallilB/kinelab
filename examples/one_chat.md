@@ -82,3 +82,43 @@ A new approval needs a fresh connection. Revocation
 can't retract text already sent to your client. Replacing either
 file ends its approval for this connection. Check that file again
 before starting another session. The other checks remain available.
+
+## Resume from a kept version
+
+Ask “What did I keep? Which change would reduce travel? Compare
+the head movement with the original.” Start a fresh conversation.
+The reviewer can share this comparison without sharing the reason
+or the earlier chat.
+
+Use the same private folder, draft and digest from the setup above.
+Check the distances at ticks 7 and 8. If you decide to keep the
+example, save the decision and keep the receipt separately.
+
+```sh
+"$py" "$examples/kept.py" --draft draft.json "$draft" --preview
+receipt=$(printf '%s\n' 'Compare this reach again.' | \
+  "$py" "$examples/kept.py" --draft draft.json "$draft" --choose Keep --after new)
+"$py" "$examples/kept.py" --draft draft.json "$draft" --show "$receipt"
+```
+
+Set the temporary client's working directory to `$work`. Start a
+fresh server with the approved receipt. Keep these arguments in
+your local host. This example stores reasons in plain text.
+
+```sh
+"$py" "$examples/investigate.py" --serve \
+  --kept "$work/draft.json" "$draft" "$receipt" --variations
+```
+
+The client calls `answer_review` then `list_kept_versions` with the
+current turn. Repeat the host's `--kept` flag to share another
+version. Omit `--variations` for a read without alternatives.
+When `can_compare` is true, use the returned `draft_ref` and turn
+with `propose_variations` and `inspect_proposal`. The kept version
+becomes the parent. Check the original and parent against
+`--show`. A shorter path says nothing about quality.
+
+Close the connection to stop sharing. To change the decision,
+[append a new choice](../README.md#keep-a-version-for-another-session).
+A later decision withdraws the old comparison. Absence from the list
+tells you nothing about private or unavailable versions.
