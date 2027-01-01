@@ -21,7 +21,7 @@ from .assignments import (
     assign_trials,
 )
 from .pairing import Digest
-from .ratings import _check_assignment
+from .ratings import _check_assignment, _withdrawn
 
 
 def _digest(value) -> str:
@@ -119,6 +119,8 @@ class ControlTrial:
         self._grant()
         result = self._result()
         self._grant()
+        if self._result() != result:
+            raise ValueError("control_not_approved")
         return result
 
     def _result(self) -> ControlResult:
@@ -133,6 +135,8 @@ class ControlTrial:
             with closing(sqlite3.connect(uri, uri=True)) as db:
                 db.execute("BEGIN")
                 _check_assignment(db, p.study_id, identity)
+                if _withdrawn(db, p.study_id):
+                    raise ValueError("panel_withdrawn")
                 rows = db.execute(
                     "SELECT rater, trial, choice FROM ratings WHERE study=? ORDER BY rater,trial",
                     (p.study_id,),

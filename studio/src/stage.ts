@@ -14,7 +14,31 @@ export function stage() {
   key.position.set(-3,5,2)
   const grid = new T.GridHelper(6,24,0x899bb9,0xc5d0e1)
   scene.add(key, new T.HemisphereLight(0xecf6ff,0x949ac9,2), grid)
-  const suit = new T.MeshStandardMaterial({color:0x2a58cc})
+  const figure = rig(scene,0x2a58cc)
+
+  function draw(pair: Pair, frame: number, angle: number) {
+    const width = Math.floor(canvas.clientWidth / 2)
+    const height = canvas.clientHeight
+    if (!width || !height) return
+    if (canvas.width !== width*2 || canvas.height !== height) renderer.setSize(width*2,height,false)
+    camera.right = camera.top * width / height
+    camera.left = -camera.right
+    camera.position.set(4*Math.sin(angle),1.8,4*Math.cos(angle))
+    camera.lookAt(0,1,0)
+    camera.updateProjectionMatrix()
+    renderer.setScissorTest(true)
+    for (const [side,pose] of [pair.left[frame],pair.right[frame]].entries()) {
+      figure(pose)
+      renderer.setViewport(side*width,0,width,height)
+      renderer.setScissor(side*width,0,width,height)
+      renderer.render(scene,camera)
+    }
+  }
+  return {canvas,draw,lost: () => renderer.getContext().isContextLost()}
+}
+
+export function rig(scene: T.Object3D, color: number) {
+  const suit = new T.MeshStandardMaterial({color})
   const joints = new T.MeshStandardMaterial({color:0x162d62})
   const sphere = new T.SphereGeometry(1,24,16)
   const bones = [[0,1],[1,2],[3,6],[1,3],[3,4],[4,5],[1,6],[6,7],[7,8],
@@ -32,7 +56,8 @@ export function stage() {
     const mesh = new T.Mesh(new T.CylinderGeometry(size,size*.76,1,20),suit)
     scene.add(mesh)
     const axis = new T.Vector3()
-    return () => {
+    return (width:number) => {
+      if (i === 0) mesh.scale.x = mesh.scale.z = width
       axis.subVectors(points[b],points[a])
       mesh.position.lerpVectors(points[a],points[b],.5)
       mesh.scale.y = axis.length()
@@ -40,24 +65,8 @@ export function stage() {
     }
   })
 
-  function draw(pair: Pair, frame: number, angle: number) {
-    const width = Math.floor(canvas.clientWidth / 2)
-    const height = canvas.clientHeight
-    if (!width || !height) return
-    if (canvas.width !== width*2 || canvas.height !== height) renderer.setSize(width*2,height,false)
-    camera.right = camera.top * width / height
-    camera.left = -camera.right
-    camera.position.set(4*Math.sin(angle),1.8,4*Math.cos(angle))
-    camera.lookAt(0,1,0)
-    camera.updateProjectionMatrix()
-    renderer.setScissorTest(true)
-    for (const [side,pose] of [pair.left[frame],pair.right[frame]].entries()) {
-      points.forEach((point,i) => point.fromArray(pose[i]))
-      segments.forEach(place => place())
-      renderer.setViewport(side*width,0,width,height)
-      renderer.setScissor(side*width,0,width,height)
-      renderer.render(scene,camera)
-    }
+  return (pose:Frame,width=1) => {
+    points.forEach((point,i) => point.fromArray(pose[i]))
+    segments.forEach(place => place(width))
   }
-  return {canvas,draw,lost: () => renderer.getContext().isContextLost()}
 }

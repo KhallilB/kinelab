@@ -17,7 +17,7 @@ from .assignments import _STRICT, Assignments, _layout, _reopen
 from .controls import ControlProtocol, ControlTrial, _digest
 from .pairing import Identifier
 from .publication import _publish
-from .ratings import _check_assignment
+from .ratings import _check_assignment, _withdrawn
 
 Endpoint = Literal["realism", "identification"]
 
@@ -182,7 +182,16 @@ class StudyAnalysis:
         self, *, approved_export: str, identifications: tuple[Identification, ...] | None = None
     ) -> StudyResult:
         payload, *_ = self._verified(approved_export, identifications)
-        _publish(self._path, payload, conflict="already_closed")
+        # Serialize publication with consent withdrawal across both storage formats.
+        uri = self.trial.database.resolve().as_uri() + "?mode=rw"
+        try:
+            with closing(sqlite3.connect(uri, uri=True)) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                if _withdrawn(db, self.trial._round("controls").study_id):
+                    raise ValueError("panel_withdrawn")
+                _publish(self._path, payload, conflict="already_closed")
+        except sqlite3.Error:
+            raise ValueError("ratings_unavailable") from None
         return self.reopen(approved_export=approved_export, identifications=identifications)
 
     def reopen(

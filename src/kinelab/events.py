@@ -143,15 +143,11 @@ def preview_profile(
     if result.status != "verified":
         raise ValueError(result.status)
 
-    return _settings(profile, observation, tick, settings)
+    return Preview(observation=observation, **resolve_settings(profile, tick, settings))
 
 
-def _settings(
-    profile: MotionProfile,
-    observation: MotionObservation,
-    tick: int,
-    settings: dict[str, float],
-) -> Preview:
+def resolve_settings(profile: MotionProfile, tick: int, settings: dict[str, float]) -> dict:
+    """Resolve effects only. The caller verifies the source and timing."""
     if _PROTECTED.intersection(settings):
         raise ValueError("protected_setting")
     if settings.keys() - {control.source for control in profile.controls}:
@@ -174,10 +170,9 @@ def _settings(
                 held.append(setting)
             else:
                 active.append(setting)
-    return Preview(
-        observation=observation,
-        active=tuple(active),
-        held=tuple(held),
-        reason=profile.reason if protected else None,
-        warnings=tuple(warnings),
-    )
+    return {
+        "active": tuple(active),
+        "held": tuple(held),
+        "reason": profile.reason if protected else None,
+        "warnings": tuple(warnings),
+    }
