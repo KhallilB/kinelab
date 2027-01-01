@@ -73,7 +73,7 @@ play.onclick=()=>{
 }
 el('reset').onclick=()=>{pause();i=0;draw()}
 time.oninput=()=>{pause();i=+time.value;draw()}
-el('speed').onclick=()=>{speed=speed===1 ? .5 : 1;el('speed').textContent=speed+'×';origin=i;t0=performance.now()}
+el('speed').onclick=()=>{speed=speed===1 ? .5 : 1;el('speed').textContent=speed+'×';el('speed').ariaLabel='Playback speed '+speed+'×';origin=i;t0=performance.now()}
 for(const [id,a] of Object.entries({three:view.angleDegrees,front:0,side:90}))el(id).onclick=()=>{
  angle=a;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.id===id));draw()
 }

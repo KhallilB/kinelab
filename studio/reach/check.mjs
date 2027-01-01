@@ -43,6 +43,11 @@ for (const graphics of [true,false]) {
     assert.equal(await time.inputValue(),'0')
     assert.equal(await page.locator('canvas').isVisible(),graphics)
     assert.equal(await page.locator('#notice').isVisible(),!graphics)
+    for (const rate of ['1×','0.5×']) {
+      const button = page.getByRole('button',{name:'Playback speed '+rate,exact:true})
+      assert.equal(await button.count(),1,rate)
+      await button.click()
+    }
     await page.getByRole('button',{name:'Play',exact:true}).click()
     await page.waitForFunction(()=>document.querySelector('#time').valueAsNumber>0)
     await time.press('Home')
