@@ -116,7 +116,7 @@ async def _serve(
     )
     review = tool(
         "get_review",
-        "Read the selected question and turn_ref. Completeness describes interval coverage. "
+        "Read the selected question and turn_ref. Ready and complete describe the question and declared intervals. Report evidence status separately. "
         "Check each measurement separately before quoting it.",
         {},
     )
@@ -173,6 +173,11 @@ async def _serve(
     resource = types.Resource(name="Current review", uri=URI, mime_type="application/json")
     prompt = types.Prompt(name="review_moment", arguments=[])
 
+    def question():
+        if isinstance(pending, Investigation):
+            return pending.question(connection)
+        return connection.get_review()
+
     def available():
         return connection.get_review()["status"] == "ready"
 
@@ -197,8 +202,14 @@ async def _serve(
                 tools.append(incident)
                 if inspection:
                     tools.append(neighbors)
+                if (
+                    isinstance(pending, Investigation)
+                    and connection.support_id()
+                    and permitted(connection, pending.incomplete.incidents)
+                ):
+                    tools.append(moment)
             if (
-                pending
+                isinstance(pending, PendingReturn)
                 and pending.cite(connection, connection.get_review().get("turn_ref"))["status"]
                 == "ready"
             ):
@@ -206,7 +217,9 @@ async def _serve(
             if can_read_job(connection, job):
                 tools.append(status)
             if connection.can_inspect():
-                tools.extend((inspect, reply))
+                tools.append(inspect)
+                if connection._coverage:
+                    tools.append(reply)
                 if check_id := connection.support_id():
                     support = tool(
                         "inspect_support",
@@ -221,7 +234,7 @@ async def _serve(
         args = params.arguments or {}
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
-            result = connection.get_review()
+            result = question()
         elif params.name in action_tools:
             item, handler = action_tools[params.name]
             if args.keys() == item.input_schema["properties"].keys():
@@ -233,7 +246,10 @@ async def _serve(
             <= args.keys()
             <= incident.input_schema["properties"].keys()
         ):
-            result = review_incident(connection, incidents, **args)
+            if isinstance(pending, Investigation):
+                result = pending.incident(connection, **args)
+            else:
+                result = review_incident(connection, incidents, **args)
         elif params.name == "get_decision" and decision and not args:
             result = decision.read(connection)
         elif (
@@ -250,7 +266,11 @@ async def _serve(
             result = connection.inspect_support(**args)
         elif params.name == inspect.name and args.keys() == check_fields.keys():
             result = connection.inspect_check(**args)
-        elif params.name == reply.name and args.keys() == reply_fields.keys():
+        elif (
+            params.name == reply.name
+            and connection._coverage
+            and args.keys() == reply_fields.keys()
+        ):
             result = connection.prepare_reply(**args)
         elif (
             params.name == overview.name
@@ -268,7 +288,7 @@ async def _serve(
         return types.ListResourcesResult(resources=[resource] if available() else [])
 
     async def read_resource(ctx, params):
-        result = connection.get_review() if params.uri == URI else None
+        result = question() if params.uri == URI else None
         if not result or result["status"] != "ready":
             raise MCPError(types.INVALID_PARAMS, "Review unavailable.")
         item = types.TextResourceContents(
