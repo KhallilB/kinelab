@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .context import ReviewConnection
 from .review_queue import permitted
-from .review_return import Investigation
+from .review_return import Investigation, _refuse
 from .summary import _refusal
 
 
@@ -29,8 +29,18 @@ class AnswerInvestigation(Investigation):
             return None
         return revision if type(revision) is int and revision >= 0 else None
 
+    def cite(self, connection: ReviewConnection, turn_ref: str) -> dict:
+        if not isinstance(turn_ref, str):
+            return _refuse()
+        result = _read(connection, self, citation_turn=turn_ref)
+        return result if result["status"] == "ready" else _refuse()
+
 
 def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
+    return _read(connection, pending)
+
+
+def _read(connection, pending, *, citation_turn=None):
     unavailable = {
         "status": "unavailable",
         "next_step": "Check the selected review and its evidence before asking again.",
@@ -46,6 +56,8 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
     if not metric or question["status"] != "ready":
         return unavailable
     turn = question["turn_ref"]
+    if citation_turn is not None and turn != citation_turn:
+        return unavailable
     window = full.incidents.window
 
     def permitted_sources():
@@ -109,7 +121,7 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
             "next_step": "The frames are unavailable. Check the timing in this review instead.",
             "follow_up": {"tool": "inspect_check", "check_id": metric},
         }
-    offer = pending.cite(connection, turn)
+    offer = pending._citation(connection, turn)
     if offer["status"] != "ready":
         return unavailable
     row = check["row"]
@@ -128,8 +140,10 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
         or any(row[key] != original[key] for key in ("baseline", "candidate", "unit"))
     ):
         return unavailable
-    if pending.cite(connection, turn) != offer or not verified():
+    if pending._citation(connection, turn) != offer or not verified():
         return unavailable
+    if citation_turn is not None:
+        return offer
     return {
         "status": "ready",
         "schema": "review-answer-v1",
@@ -139,6 +153,7 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
         "source": source,
         "frame": original["sample"],
         "seconds": original["seconds"],
+        "next_sample": offer["next_sample"],
         "incomplete": offer["incomplete"],
         "paired_windows": support["paired_windows"],
         "independent_recordings": support["independent_recordings"],
