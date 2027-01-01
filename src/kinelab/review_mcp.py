@@ -12,6 +12,7 @@ from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
+from .model_answer import ApprovedModel
 from .repeat import Repeat
 from .review_brief import Resume
 from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
@@ -53,6 +54,7 @@ async def _serve(
     connection: ReviewConnection,
     *,
     repeat: Repeat | None = None,
+    model: ApprovedModel | None = None,
     decision: SharedDecision | None = None,
     job: JobReview | None = None,
     action: ApprovedAction | None = None,
@@ -260,6 +262,21 @@ async def _serve(
                     )
                     support.input_schema["required"] = list(check_fields)
                     tools.append(support)
+            if (
+                model
+                and model.read(connection, turn_ref=model.grant.turn_ref)["status"] == "ready"
+            ):
+                comparison = tool(
+                    "model_comparison",
+                    "Read the separate saved model comparison with the current turn_ref. "
+                    "Use view=validation for a reported peak and the untouched recording.",
+                    {
+                        "turn_ref": {"type": "string"},
+                        "view": {"type": "string", "enum": ["summary", "validation"]},
+                    },
+                )
+                comparison.input_schema["required"] = ["turn_ref"]
+                tools.append(comparison)
         return types.ListToolsResult(tools=tools)
 
     async def call_tool(ctx, params):
@@ -269,6 +286,12 @@ async def _serve(
             result = question()
         elif params.name == answer.name and offers_answer() and not args:
             result = answer_review(connection, pending)
+        elif (
+            params.name == "model_comparison"
+            and model
+            and {"turn_ref"} <= args.keys() <= {"turn_ref", "view"}
+        ):
+            result = model.read(connection, **args)
         elif params.name == "preview_repeat" and repeat and args.keys() == {"turn_ref"}:
             result = repeat.preview(connection, **args)
         elif params.name in action_tools:

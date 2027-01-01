@@ -1584,6 +1584,47 @@ recommendation. Even `human_review` leaves the kept model unchanged.
 If the attempt stops after reservation, reconcile `evaluation.used`
 before approving another evaluation. Keep the original store intact.
 
+### Ask about a saved comparison in the same chat
+
+Ask “What changed at this stop? Which model comparison can I check?”
+Then ask “Why was the candidate withheld? Show a validation example
+and the untouched recording.” The model study is separate. It cannot
+explain the stop.
+
+Use a new temporary directory. The preparation step trains two small
+synthetic models once and saves the digest in a shell variable.
+
+```sh
+uv sync --locked --extra mcp --extra analysis
+report="$(mktemp -d)/review.json"
+digest=$(.venv/bin/python examples/model_chat.py --prepare "$report")
+.venv/bin/python -m json.tool "$report"
+```
+
+Review the result before approving it for this session. For the offline
+answer run the first command. For temporary stdio use the second command
+with expanded paths and the approved digest.
+
+```sh
+.venv/bin/python examples/model_chat.py "$report" --approve "$digest"
+"$PWD/.venv/bin/python" "$PWD/examples/model_chat.py" "$report" --approve "$digest" --serve
+```
+
+The client uses the turn from `answer_review` for `model_comparison`.
+Ask for `view="validation"` on the same turn. Each split has six noise
+trials across two recordings. Error fell on development data but rose
+on validation data. The candidate also saw one more future sample.
+Read the control and the untouched row before drawing conclusions.
+
+These calls never train or promote a model. Return to `answer_review`
+for the same stop. If the report changes, stop the client and ask the
+owner to verify the approved copy before reconnecting. The temporary
+report remains on disk after the client closes.
+
+For live use, bind a display-safe report to the current reviewer,
+project, selection and turn. Advance the revision on every access or
+evidence change, including renewed access. Return `None` during updates.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1642,6 +1683,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
+| Ask about a withheld model | [Saved comparison](#ask-about-a-saved-comparison-in-the-same-chat) | MCP `model_comparison` | Choose and approve the report | `unavailable` — verify the report and reconnect |
 | Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
 | Check an imported measurement | Python only | `kinelab.metric_parity` | Pin both receipts and supply both measurement rules | `basis_mismatch` — reconcile definitions before comparing values |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
