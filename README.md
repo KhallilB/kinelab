@@ -148,6 +148,18 @@ The client can call `get_decision` and `answer_review` without arguments.
 To stop sharing, run `"$python" "$example" --revoke "$ref"` in the same
 directory. This stops future reads. Earlier replies may remain in the chat.
 
+### Check the positions without a viewer
+
+From the checkout, run `.venv/bin/python examples/replay.py`. At sample
+8 the recorded ball positions are one metre apart. Pass the `selection`
+value for sample 9 as the only argument to reopen that frame in a fresh
+process. The `illustration` and `hand` fields describe an invented rig
+example. The recording supplies only runner and ball positions.
+
+For a live review, pass the current connection, approved investigation,
+turn and citation to `kinelab.replay_view.replay`. Check access on every
+open. A saved selection alone grants no access.
+
 ### See the positions behind the answer
 
 Use the optional replay when you need to compare positions. It starts
@@ -172,9 +184,9 @@ Open [the paired view](http://127.0.0.1:4189/). Use **Next** or
 citation. **Exchange example** shows an illustrative rig. The recording
 has only the runner and ball positions. Press Ctrl+C to stop the server.
 
-For text, run `.venv/bin/python examples/replay.py`. To check the
-selected sample again, pass the part after `#` in the link as its only
-argument. If the link fails, reopen the citation and rebuild the page.
+To check the frame in the terminal, pass the part after `#` in the link
+to the text example above. If the link fails, reopen the citation and
+rebuild the page.
 Anyone on this computer can read the static example while it is served.
 Keep it separate from rating sessions. For live data a host must check
 access again on every open.
@@ -1119,6 +1131,66 @@ including regrant. Return `None` during updates. Without that guarantee,
 leave this check disabled. On `cue_unavailable`, recheck the grant and
 recordings. This is an exploratory comparison. It cannot explain a vote.
 
+### Ask about a closed study in chat
+
+Try a temporary synthetic panel from the checkout.
+
+```sh
+uv sync --locked --extra mcp --extra study
+.venv/bin/python examples/study_chat.py
+"$PWD/.venv/bin/python" "$PWD/examples/study_chat.py" --serve
+```
+
+The second line prints both checks offline. Use the last line as a
+temporary stdio command with expanded paths. Ask “What did this panel
+find? Why are there more ratings than recordings?” Call `study_analysis`
+without arguments. Two raters scored six recordings. The planned result
+was two thirds correct. The 95% interval spans about 11% to 100% under
+the independent recording assumption for this fixed panel.
+
+Ask “Where can I check that?” Pass the returned `turn_ref` and `citation`
+together to the same tool. The exploratory check reports 2 cm of drift
+at sample 8 in clip-2. This cannot explain why anyone chose an answer.
+On `cue_unavailable`, use the verified aggregate alone. Ask the owner to
+check the source mapping before trying the interval again.
+
+The client has no individual answers, votes, export or write tools. Close
+the connection to discard the example. A live host binds one analyst to
+a closed study and a display-safe interval. It must advance one revision
+atomically on every grant, consent or evidence change, including renewed
+access. Return `None` during an update.
+
+### Withdraw from a panel
+
+Ask the study owner for a private preview. It lists the purpose, retention
+periods, affected counts and whether a frozen export needs review. Only
+confirm if you want access to end for both rounds. This stops further use
+of the panel. It leaves earlier responses and the original export intact.
+
+The host keeps the identity mapping separate. Bind the participant's
+pseudonym to the approved panel and retention periods in days.
+
+```python
+from kinelab.privacy import Withdrawal
+
+request = Withdrawal(analysis, rater, days, backup_days, current, revision)
+notice = request.preview()
+```
+
+Have `current()` return the independently approved `request.scope`.
+Use a side-effect-free `revision()` that returns a nonnegative integer.
+Advance it atomically on each study or participant permission change,
+including reapproval. Return `None` while updating. Show the notice to the
+participant privately. Only after confirmation call
+`request.withdraw(confirmation=notice.confirmation)`. A changed approval
+or count needs another preview. A prior withdrawal returns its receipt.
+
+Keep the audit record restricted. The owner enforces expiry and restricts
+earlier copies and any unsealed identification responses held elsewhere.
+Reapply withdrawals before reopening a backup. An earlier reader or backup
+can still expose withdrawn responses. If the database and export disagree,
+restore a matching pair and check withdrawals again.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -1340,6 +1412,24 @@ For example, a single control can change color and posture. Declare the
 coupling. During a protected reach the preview holds posture while color
 can stay active. A root path or timing override stops the preview. The
 host checks provenance and decides whether to use the preview.
+
+### Check the movement around a protected pose
+
+A draft can arrive at the required pose with a different step. In the
+synthetic reach the hand gap falls from 8 cm to zero. The original hand
+travels 3 cm between those samples and the draft travels 5 cm.
+
+With `kinelab.profile_motion`, declare a `MotionPlan` with the recording
+clock, joint keys, groups and protected intervals. Verify each source and
+map both evaluated streams into the approved frame first. Supply each as
+an `Evaluation` with the plan fingerprint and poses in clock order. Call
+`compare_motion(plan, reference, draft, approved=digest)` with the
+independently approved plan digest.
+
+Check the boundary ticks and the per-joint samples. A missing optional
+point leaves its gap and affected travel unknown. Missing required points
+or incompatible clocks stop comparison. These distances measure joint
+centers. They cannot establish surface contact or decide acceptability.
 
 ## Check a required event in Python
 
@@ -1590,7 +1680,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
-| See a cited frame | [Synthetic replay](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
+| Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
@@ -1600,6 +1690,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Measure changes around a pose | [Protected poses](#check-the-movement-around-a-protected-pose) | Python `compare_motion` | Approve the plan and both mappings | `incompatible_profiles` — check the profiles and frame before comparing |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Try a replacement export | [Chat or terminal](#try-another-export-in-the-same-chat) | MCP `preview_repeat` | Host selects the candidate and confirms saves separately | `unavailable` — recheck both mappings and grants |
@@ -1627,7 +1718,9 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
+| Withdraw from a panel | [Study host](#withdraw-from-a-panel) | `Withdrawal` in Python | Participant confirms the notice | `withdrawal_unavailable` — verify both grants and the restored panel |
 | Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
+| Ask about a closed panel | [Analyst example](#ask-about-a-closed-study-in-chat) | MCP `study_analysis` or offline JSON | Approve the study and interval | `study_unavailable` — check analyst access and reconnect |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |

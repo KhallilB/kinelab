@@ -86,3 +86,19 @@ def test_final_grant_cannot_change_evidence_or_revoke_turn(session, change, tmp_
     with pytest.raises(ValueError, match="replay_unavailable"):
         replay(*session)
     assert reads == last
+
+
+@pytest.mark.parametrize("arguments", [["0" * 64], ["wrong", "extra"]])
+def test_unavailable_selection_explains_retry_without_a_traceback(arguments):
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "examples/replay.py", *arguments],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert not result.stdout
+    assert result.stderr == "replay_unavailable — reopen the citation and try again.\n"

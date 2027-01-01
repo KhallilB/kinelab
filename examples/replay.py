@@ -41,5 +41,10 @@ if __name__ == "__main__":
         digest = b64encode(sha256(body).digest()).decode()
         (folder / "replay.json").write_bytes(body)
         page.write_text(page.read_text().replace("REPLAY_DIGEST", digest))
-    else:
+        raise SystemExit(0)
+    try:
+        if len(sys.argv) > 2:
+            raise ValueError
         print(json.dumps(example(*sys.argv[1:]), allow_nan=False))
+    except ValueError:
+        raise SystemExit("replay_unavailable — reopen the citation and try again.") from None
