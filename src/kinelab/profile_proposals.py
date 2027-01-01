@@ -154,6 +154,14 @@ def _measure(context, draft, request):
     return result, fsum(row.draft for row in result.transitions)
 
 
+def _reason(travel, baseline, unit):
+    total = f"Total travel is {travel:g} {unit}"
+    if travel == baseline:
+        return f"{total}, the same as the parent."
+    direction = "less" if travel < baseline else "more"
+    return f"{total}, {abs(travel - baseline):g} {unit} {direction} than the parent."
+
+
 def propose(context: ProposalContext, request: ProposalRequest) -> ProposalReply:
     _current(context, request)
     choices = sorted(
@@ -189,7 +197,7 @@ def propose(context: ProposalContext, request: ProposalRequest) -> ProposalReply
                     value=value,
                     settings=settings,
                     travel=travel,
-                    reason=f"Total travel {travel:g} {unit}. Parent {baseline:g} {unit}.",
+                    reason=_reason(travel, baseline, unit),
                     evidence=evidence,
                 )
             )
