@@ -80,6 +80,18 @@ files have changed. Check `evidence.status` before quoting a result.
 Verification here covers the comparison files and declared intervals.
 Each measurement needs its own check.
 
+Ask “What can I still check?” If an export changed or went missing,
+the first reply explains how to restore it. Try `--stale --answer` or
+`--missing --answer` for the same advice offline. Both exit with code 1.
+
+Try `--without-frames --serve` to practice when the frames are unavailable.
+The first reply offers the timing check. Pass its `turn_ref` and
+`follow_up.check_id` to `inspect_check`. Stay on the same connection.
+Use `--without-frames --answer` to preview the advice offline.
+Hosts can set the loader to `kinelab.answer.missing_frames` only when
+the source is authorized and the provider is missing. If access changes,
+stop and check the selected review again.
+
 Try `--stale --serve` for a changed file or `--missing --serve` for a
 missing one. Restart without that flag to restore the original example.
 Use a new turn. To ask about a different project in the same chat,

@@ -14,7 +14,7 @@ from inspect_neighbors import demo
 from review_support import sample as grouped
 from share_decision import facts
 
-from kinelab.answer import AnswerInvestigation, answer_review
+from kinelab.answer import AnswerInvestigation, answer_review, missing_frames
 from kinelab.authority import AuthorityResult
 from kinelab.context import ReviewConnection
 from kinelab.decision_record import DecisionHistory, text
@@ -195,6 +195,8 @@ def run(args, root):
             print(json.dumps({"review": review, "inspect_check": check}))
         return
     launch, binding, pending = sample(root)
+    if args.without_frames:
+        pending.inspection = replace(pending.inspection, load=missing_frames)
     if args.stale:
         (root / "stop-02-export").write_bytes(b"changed")
     if args.missing:
@@ -262,6 +264,7 @@ if __name__ == "__main__":
     case = parser.add_mutually_exclusive_group()
     case.add_argument("--stale", action="store_true")
     case.add_argument("--missing", action="store_true")
+    case.add_argument("--without-frames", action="store_true")
     case.add_argument("--loop", action="store_true")
     args = parser.parse_args()
     if args.loop and not (args.serve or args.json):

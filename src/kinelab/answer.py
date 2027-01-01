@@ -6,6 +6,12 @@ from dataclasses import dataclass
 from .context import ReviewConnection
 from .review_queue import permitted
 from .review_return import Investigation
+from .summary import _refusal
+
+
+def missing_frames(_):
+    """Use as the host loader only for an approved but unavailable frame provider."""
+    raise ImportError
 
 
 @dataclass
@@ -37,9 +43,42 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
         return unavailable
     question = pending.question(connection)
     metric = connection.support_id()
-    if not metric or question.get("evidence", {}).get("status") != "verified":
+    if not metric or question["status"] != "ready":
         return unavailable
     turn = question["turn_ref"]
+    window = full.incidents.window
+
+    def permitted_sources():
+        return (
+            window == short.incidents.window
+            and permitted(connection, full.incidents)
+            and permitted(connection, short.incidents)
+            and connection.approves_recording(window.interval_id, window.recording_id)
+        )
+
+    def current():
+        return (
+            pending.question(connection) == question
+            and pending.revision() == revision
+            and connection.same_turn(turn)
+            and pending.grant_revision is provider
+            and pending.inspection is full
+            and pending.incomplete is short
+        )
+
+    evidence = question["evidence"]
+    if evidence["status"] != "verified":
+        code = evidence["code"]
+        if code not in ("artifact_unavailable", "artifact_changed"):
+            return unavailable
+        if not permitted_sources() or not current():
+            return unavailable
+        return {
+            "status": "unavailable",
+            "turn_ref": turn,
+            "code": code,
+            "next_step": _refusal(code).next_step,
+        }
     args = {"turn_ref": turn, "check_id": metric}
     check = connection.inspect_check(**args)
     support = connection.inspect_support(**args)
@@ -51,6 +90,25 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
         for result in (check, support)
     ):
         return unavailable
+
+    def verified():
+        return (
+            permitted_sources()
+            and connection.inspect_support(**args) == support
+            and connection.inspect_check(**args) == check
+            and current()
+        )
+
+    if full.load is missing_frames or short.load is missing_frames:
+        if not verified():
+            return unavailable
+        return {
+            "status": "unavailable",
+            "turn_ref": turn,
+            "code": "moment_unavailable",
+            "next_step": "The frames are unavailable. Check the timing in this review instead.",
+            "follow_up": {"tool": "inspect_check", "check_id": metric},
+        }
     offer = pending.cite(connection, turn)
     if offer["status"] != "ready":
         return unavailable
@@ -70,18 +128,7 @@ def answer_review(connection: ReviewConnection, pending: Investigation) -> dict:
         or any(row[key] != original[key] for key in ("baseline", "candidate", "unit"))
     ):
         return unavailable
-    if (
-        pending.cite(connection, turn) != offer
-        or not permitted(connection, full.incidents)
-        or not permitted(connection, short.incidents)
-        or connection.inspect_support(**args) != support
-        or connection.inspect_check(**args) != check
-        or pending.question(connection) != question
-        or pending.revision() != revision
-        or pending.grant_revision is not provider
-        or pending.inspection is not full
-        or pending.incomplete is not short
-    ):
+    if pending.cite(connection, turn) != offer or not verified():
         return unavailable
     return {
         "status": "ready",
