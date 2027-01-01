@@ -926,6 +926,20 @@ For trimmed recordings, `map_pose` adds the lead-in before matching
 an exact source tick. Intermediate samples have no corresponding tick.
 Clock alignment alone cannot prove that a source observation exists.
 
+## Preview a motion profile
+
+Load an approved mapping with `MotionProfile.model_validate_json(data)`
+from `kinelab.events`. Supply its independently approved fingerprint,
+observation, coverage and trace to `preview_profile`. Use the profile clock
+for the selected tick. Anchor coordinates and tolerances use the frame's
+length unit. The preview does not solve contact geometry.
+
+Read `active`, `held`, `reason` and `warnings` before applying settings.
+For example, a single control can change color and posture. Declare the
+coupling. During a protected reach the preview holds posture while color
+can stay active. A root path or timing override stops the preview. The
+host checks provenance and decides whether to use the preview.
+
 ## Check a required event in Python
 
 Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
@@ -1128,6 +1142,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
 | Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
