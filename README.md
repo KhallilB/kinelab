@@ -10,6 +10,8 @@ the stop. They still inspect the movement in their own animation viewer.
 
 ## What you can do today
 
+- [Investigate one stop](#follow-one-stop-from-chat-to-the-source). Check a changed
+  reading, its source and the number of independent recordings in one chat.
 - [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
   question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
@@ -23,6 +25,69 @@ the stop. They still inspect the movement in their own animation viewer.
   See how the results change when you restore a missing interval.
 - **Use a script or AI agent.** Add `--json` to `kinelab workspace` or
   `kinelab preflight` to get the same results in a format tools can read.
+
+## Follow one stop from chat to the source
+
+Ask “What changed at this stop?” Then ask “Can I check the original?
+How many independent recordings support that?” This synthetic example
+uses one read-only MCP connection. It needs no file access from the client.
+
+From the checkout with Python 3.12 or 3.13, preview the evidence first.
+
+```sh
+uv sync --locked --extra mcp
+.venv/bin/python examples/investigate.py --json
+```
+
+Start this temporary stdio server from the same checkout. Use absolute
+paths if your client doesn’t expand shell variables.
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve
+```
+
+Start with `get_review`. Use its `turn_ref` for `inspect_check` and
+`inspect_support` with `check_id` set to `arrival`. Ask `cite_moment`
+for the source. Pass its `event_ref` and the same turn to `inspect_neighbors`.
+The client can read the evidence and suggest a next step. It can’t move
+the selection, record a decision or run a job.
+
+At sample 8 on recording-a, the arrival reading fell from 180 s to 120 s.
+The sample time is 4/3 s. The complete candidate peaks at 210 s on sample 9.
+The shorter export omits that sample. Three paired windows come from two
+independent recordings. These readings alone cannot tell you the cause.
+
+Use `--stale --serve` to try a changed input. Restore the original example
+by restarting without `--stale`. Get a new turn before asking again.
+
+To check the answer without chat, run these commands from the checkout.
+
+```sh
+.venv/bin/python examples/investigate.py
+.venv/bin/python examples/investigate.py --return
+.venv/bin/python examples/investigate.py --sheet stop.html
+```
+
+For Kinelab styling, use the [optional styles](#compare-the-frames-around-contact).
+The first command leaves sample 9 selected. The second requests sample 8.
+Open the optional sheet and press Tab then Enter to step to sample 9.
+Press Tab twice then Enter to return. Use a new filename for each sheet.
+
+To record your own choice, set the example path from the checkout.
+Run the save in a new trusted directory. Only use the example reason
+if it matches your judgment.
+
+```sh
+python="$PWD/.venv/bin/python"
+example="$PWD/examples/investigate.py"
+cd "$(mktemp -d)" || exit 1
+ref=$("$python" "$example" --save inconclusive --reason 'Review is incomplete.')
+"$python" "$example" --reopen "$ref"
+```
+
+Keep the directory and reference together to reopen this record.
+Closing chat doesn’t delete the record or the sheet. The separate
+scorecard and unlinked replay cannot verify this timing comparison.
 
 ## Ask about a stop in chat
 
@@ -1169,6 +1234,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP or `examples/investigate.py` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
