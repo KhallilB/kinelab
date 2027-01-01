@@ -26,6 +26,7 @@ MODULES = {
     "kinelab/csv_input.py",
     "kinelab/decision_record.py",
     "kinelab/decision_view.py",
+    "kinelab/diagnostics.py",
     "kinelab/events.py",
     "kinelab/event_list.py",
     "kinelab/execution.py",
