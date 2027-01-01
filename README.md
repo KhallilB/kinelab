@@ -1088,6 +1088,35 @@ including regrant. Return `None` during updates. Without that guarantee,
 leave this check disabled. On `cue_unavailable`, recheck the grant and
 recordings. This is an exploratory comparison. It cannot explain a vote.
 
+### Ask about a closed study in chat
+
+Try a temporary synthetic panel from the checkout.
+
+```sh
+uv sync --locked --extra mcp --extra study
+.venv/bin/python examples/study_chat.py
+"$PWD/.venv/bin/python" "$PWD/examples/study_chat.py" --serve
+```
+
+The second line prints both checks offline. Use the last line as a
+temporary stdio command with expanded paths. Ask “What did this panel
+find? Why are there more ratings than recordings?” Call `study_analysis`
+without arguments. Two raters scored six recordings. The planned result
+was two thirds correct. The 95% interval spans about 11% to 100% under
+the independent recording assumption for this fixed panel.
+
+Ask “Where can I check that?” Pass the returned `turn_ref` and `citation`
+together to the same tool. The exploratory check reports 2 cm of drift
+at sample 8 in clip-2. This cannot explain why anyone chose an answer.
+On `cue_unavailable`, use the verified aggregate alone. Ask the owner to
+check the source mapping before trying the interval again.
+
+The client has no individual answers, votes, export or write tools. Close
+the connection to discard the example. A live host binds one analyst to
+a closed study and a display-safe interval. It must advance one revision
+atomically on every grant, consent or evidence change, including renewed
+access. Return `None` during an update.
+
 ### Withdraw from a panel
 
 Ask the study owner for a private preview. It lists the purpose, retention
@@ -1628,6 +1657,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Withdraw from a panel | [Study host](#withdraw-from-a-panel) | `Withdrawal` in Python | Participant confirms the notice | `withdrawal_unavailable` — verify both grants and the restored panel |
 | Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
+| Ask about a closed panel | [Analyst example](#ask-about-a-closed-study-in-chat) | MCP `study_analysis` or offline JSON | Approve the study and interval | `study_unavailable` — check analyst access and reconnect |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |

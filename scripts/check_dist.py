@@ -65,6 +65,7 @@ MODULES = {
     "kinelab/reopen.py",
     "kinelab/repeat.py",
     "kinelab/review_brief.py",
+    "kinelab/research_actions.py",
     "kinelab/review_mcp.py",
     "kinelab/recovery.py",
     "kinelab/review_support.py",
