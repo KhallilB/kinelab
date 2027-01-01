@@ -16,11 +16,13 @@ from inspect_neighbors import demo
 from review_support import sample as grouped
 from share_decision import facts
 
+from kinelab import summary as summary_files
 from kinelab.answer import AnswerInvestigation, answer_review, missing_frames
 from kinelab.authority import AuthorityResult
 from kinelab.context import ReviewConnection
 from kinelab.decision_record import DecisionHistory, SharedDecision, _chosen, _digest, text
 from kinelab.inspection_pack import contact_sheet, inspect_neighbors
+from kinelab.model_answer import ApprovedModel, ModelGrant
 from kinelab.review_mcp import _serve
 
 
@@ -246,7 +248,7 @@ class StopHistory(DecisionHistory):
         return note
 
 
-def decision_history(connection, binding, pending, request):
+def pin_grant(pending):
     provider = pending.grant_revision
     revision = pending.revision()
 
@@ -256,6 +258,12 @@ def decision_history(connection, binding, pending, request):
             and pending.revision() == revision
             and pending.grant_revision is provider
         )
+
+    return current_grant
+
+
+def decision_history(connection, binding, pending, request):
+    current_grant = pin_grant(pending)
 
     def authorize():
         if not current_grant():
@@ -270,6 +278,72 @@ def decision_history(connection, binding, pending, request):
         )
 
     return StopHistory(Path.cwd() / request, authorize, current_grant)
+
+
+def file_version(path):
+    try:
+        stat = path.lstat()
+    except OSError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_ctime_ns
+
+
+def approved_model(connection, path, digest):
+    turn = connection.get_review()["turn_ref"]
+    pin = ModelGrant("reviewer", "movement", "stop", "timing-groups-v1", turn, digest, 0)
+    original = file_version(path)
+
+    def revision():
+        nonlocal original
+        if file_version(path) != original:
+            original = None
+        return 0 if original else None
+
+    return ApprovedModel(
+        connection,
+        pin,
+        lambda: pin,
+        revision,
+        lambda: summary_files._read(path.parent, path.name, 1024 * 1024)[0],
+    )
+
+
+def approved_character(launch, connection, pending, approval):
+    from character_draft import courier
+
+    from kinelab.character_review import CharacterReview
+
+    current_grant = pin_grant(pending)
+    turn = connection.get_review().get("turn_ref")
+    citation = pending.cite(connection, turn)
+    if citation["status"] != "ready" or not current_grant():
+        return None
+    path = Path(approval[0])
+    digest = approval[1]
+
+    try:
+        original = file_version(path)
+
+        def load():
+            nonlocal original
+            try:
+                if original is None or file_version(path) != original:
+                    raise ValueError
+                data, snapshot = summary_files._read(path.parent, path.name, 8192)
+                if snapshot.sha256 != digest or file_version(path) != original:
+                    raise ValueError
+                return data
+            except (ValueError, OSError):
+                original = None
+                raise ValueError("draft_unavailable") from None
+
+        approved = load()
+        review = CharacterReview(
+            connection, pending, turn, citation, courier(launch), approved, load
+        )
+        return review if current_grant() else None
+    except (ValueError, OSError):
+        return None
 
 
 def run(args, root):
@@ -308,7 +382,19 @@ def run(args, root):
             return
         decision = SharedDecision(history, reference)
     if args.serve:
-        asyncio.run(_serve(connection, pending=pending, decision=decision))
+        character = (
+            approved_character(launch, connection, pending, args.draft) if args.draft else None
+        )
+        model = (
+            approved_model(connection, Path(args.model[0]), args.model[1])
+            if args.model
+            else None
+        )
+        asyncio.run(
+            _serve(
+                connection, pending=pending, decision=decision, character=character, model=model
+            )
+        )
         return
     if args.answer:
         answer = answer_review(connection, pending)
@@ -362,6 +448,8 @@ if __name__ == "__main__":
     mode.add_argument("--share", type=decision_reference)
     mode.add_argument("--revoke", type=decision_reference)
     parser.add_argument("--decision", type=decision_reference)
+    parser.add_argument("--model", nargs=2, metavar=("REPORT", "SHA256"))
+    parser.add_argument("--draft", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--reason", choices=["Review is incomplete."])
     case = parser.add_mutually_exclusive_group()
     case.add_argument("--stale", action="store_true")
@@ -369,6 +457,10 @@ if __name__ == "__main__":
     case.add_argument("--without-frames", action="store_true")
     case.add_argument("--loop", action="store_true")
     args = parser.parse_args()
+    if args.model and (not args.serve or args.loop):
+        parser.error("Use --model with --serve for the stop review.")
+    if args.draft and (not args.serve or args.loop):
+        parser.error("Use --draft with --serve for the stop review.")
     if args.decision is not None and (not args.serve or args.loop):
         parser.error("Use --decision with --serve for the stop review.")
     if args.loop and not (args.serve or args.json):

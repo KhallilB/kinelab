@@ -13,6 +13,8 @@ the model. A difference alone cannot tell you what caused it.
 
 - [Investigate one stop](#follow-one-stop-from-chat-to-the-source). Check a changed
   reading, its source and the number of independent recordings in one chat.
+- [Keep asking about that stop](examples/one_chat.md). Check a character
+  draft, a separate model study and a shared reason on one connection.
 - [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
   question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
@@ -226,6 +228,39 @@ The host passes its approved citation and current review to
 `inspect_draft`. It supplies the trusted rig and evaluator and updates the
 revision when any input changes. Keep the draft local. If the recording
 or profile changes, reopen the current citation and start a new draft.
+
+### Ask about a draft in chat
+
+Use the synthetic draft you just saved. Review the settings and timing
+first. Start the temporary server with that file and its approved digest.
+Keep both in the host command, outside the conversation.
+
+```sh
+digest=$(shasum -a 256 "$draft" | cut -d ' ' -f1)
+"$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve --draft "$draft" "$digest"
+```
+
+Ask “What changed when I leaned forward?” Then ask “What happened at the
+reach? Did the head stop moving?” Keep the viewer closed. At sample 8
+the head positions match, but the head traveled 1 m in the original and
+about 1.011 m in the draft since sample 7. At the first sample, travel
+from the previous sample is unknown. No measured pose exists at 5/4 s.
+
+The client calls `answer_review`, then `inspect_character` with the same
+`turn_ref`. For a closer look it adds the returned `draft_ref` and one
+listed `sample`. Ask about sample 7 to check the 0.148 m gap. These reads
+cannot move the viewer, change settings or approve a version.
+
+If the tool disappears, check the file and citation before starting a new
+connection. Use a trusted local directory. Replacing the file ends this
+approval even if you put the old bytes back. A live host must advance its
+permission revision on each change, including reapproval.
+
+To see the movement, open the original draft in the paired view. Step to
+the suggested sample. A host with the current `CharacterReview` can also
+call `reopen(detail)` after you choose a frame. It rechecks the full reply
+and returns draft text for **Open draft**. A stale reply leaves your file
+untouched. A new session needs a fresh reply.
 
 ## Ask about a stop in chat
 
@@ -1833,6 +1868,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Ask about a character change | [Draft in chat](#ask-about-a-draft-in-chat) | MCP `inspect_character` | Approve the draft and choose whether to open a frame | `unavailable` — check the recording and start a fresh review |
 | Try a character change | [Paired view and local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
 | Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |

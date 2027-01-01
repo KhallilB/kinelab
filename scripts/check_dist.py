@@ -19,6 +19,7 @@ MODULES = {
     "kinelab/authority.py",
     "kinelab/balance.py",
     "kinelab/batch.py",
+    "kinelab/character_review.py",
     "kinelab/character_studio.py",
     "kinelab/citations.py",
     "kinelab/cli.py",
