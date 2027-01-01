@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .action_tools import ActionSession, ApprovedAction
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
+from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
@@ -26,6 +27,7 @@ async def serve(
     launch: Path,
     *,
     measurements: MeasurementReview | None = None,
+    decision: SharedDecision | None = None,
     job: JobReview | None = None,
     action: ApprovedAction | None = None,
     resume: Resume | None = None,
@@ -36,6 +38,7 @@ async def serve(
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
     await _serve(
         connection,
+        decision=decision,
         job=job,
         action=action,
         incidents=incidents,
@@ -47,6 +50,7 @@ async def serve(
 async def _serve(
     connection: ReviewConnection,
     *,
+    decision: SharedDecision | None = None,
     job: JobReview | None = None,
     action: ApprovedAction | None = None,
     incidents: IncidentReview | None = None,
@@ -177,6 +181,14 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if decision and decision.read(connection)["status"] == "ready":
+                tools.append(
+                    tool(
+                        "get_decision",
+                        "Read the shared choice, evidence and open questions.",
+                        {},
+                    )
+                )
             if actions and actions.available():
                 tools.extend(item for item, _ in action_tools.values())
             if permitted(connection, incidents):
@@ -220,6 +232,8 @@ async def _serve(
             <= incident.input_schema["properties"].keys()
         ):
             result = review_incident(connection, incidents, **args)
+        elif params.name == "get_decision" and decision and not args:
+            result = decision.read(connection)
         elif (
             params.name == neighbors.name
             and inspection
