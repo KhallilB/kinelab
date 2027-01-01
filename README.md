@@ -13,6 +13,8 @@ the model. A difference alone cannot tell you what caused it.
 
 - [Investigate one stop](#follow-one-stop-from-chat-to-the-source). Check a changed
   reading, its source and the number of independent recordings in one chat.
+- [Keep asking about that stop](examples/one_chat.md). Check a character
+  draft, a separate model study and a shared reason on one connection.
 - [Ask about a stop in chat](#ask-about-a-stop-in-chat). Follow the current
   question to its verified coverage without copying files between tools.
 - [Preview a project](examples/workspaces/). See which reviews it lists,
