@@ -832,6 +832,34 @@ The two raters see opposite sides for each source. Each sees the candidate
 on the left three times. Repeated frames count against the reuse cap and
 add no trials. This example collects no responses.
 
+## Save a blind rating
+
+A local host with the `study` extra can resume a rater's next trial
+after a lost reply. Keep the assignment store and database private.
+Reopen the same assignments on restart. Issue each rater only their own
+fresh bearer token from `app.state.sessions[rater]` through a trusted
+channel. Keep these tokens out of chat, URLs and logs.
+
+```python
+import uvicorn
+from kinelab.ratings import rating_app
+
+app = rating_app(database, assignments)
+uvicorn.run(app, host="127.0.0.1", port=8000, proxy_headers=False)
+```
+
+Run one worker. Send `Origin: http://127.0.0.1:8000` and
+`Authorization: Bearer <session>` with both requests. POST to
+`/resume` for the saved count and next blind trial. POST to `/ratings`
+with the trial's `token` and a `choice` of `left` or `right` as JSON.
+Only advance after a confirmed save or a resume. A null next trial
+means the sequence is complete.
+
+If a reply goes missing, send the same choice again or resume.
+A different choice returns `choice_conflict` and keeps the original.
+For `resume_required`, check the store and resume. For `access_denied`,
+ask the host to check the session.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -1173,6 +1201,27 @@ the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
 check whether the trainer ran and account for the cost before starting
 a new run. Retrying that step will stop at the saved attempt marker.
 
+## Compare two saved models
+
+Use `compare_models` with a new, dedicated evaluation directory containing
+the `kept` and `candidate` checkpoint stores. Freeze both references, the
+development and validation groups, original recording digests and playback
+digests in a `ReviewPlan`. The host approves its fingerprint and supplies the
+reader, predictor and any required movement evidence. The host must identify
+related recordings and re-encoded copies.
+
+The synthetic reader uses space-separated numeric samples. Compare each
+model with the same noise, untouched input and endpoints. Check each peak
+at both models' worst frames. When the candidate sees future samples,
+include a moving average with the same context. Count independent sources
+separately from repeated noise trials.
+
+Install the `analysis` extra for the statistical check. A missing cohort,
+a required control without a result or a worse peak withholds the
+recommendation. Even `human_review` leaves the kept model unchanged.
+If the attempt stops after reservation, reconcile `evaluation.used`
+before approving another evaluation. Keep the original store intact.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1231,6 +1280,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
+| Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
@@ -1265,6 +1315,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
+| Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |

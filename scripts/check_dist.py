@@ -41,6 +41,7 @@ MODULES = {
     "kinelab/job_status.py",
     "kinelab/pairing.py",
     "kinelab/parquet.py",
+    "kinelab/model_review.py",
     "kinelab/mining.py",
     "kinelab/pool.py",
     "kinelab/preview.py",
@@ -65,6 +66,7 @@ MODULES = {
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
     "kinelab/workspace_view.py",
+    "kinelab/ratings.py",
     "kinelab/recording.py",
     "kinelab/snapshot.py",
 }
