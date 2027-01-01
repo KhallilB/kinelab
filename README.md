@@ -262,6 +262,41 @@ call `reopen(detail)` after you choose a frame. It rechecks the full reply
 and returns draft text for **Open draft**. A stale reply leaves your file
 untouched. A new session needs a fresh reply.
 
+### Ask for a smaller or larger movement
+
+Use the same approved draft and a single chat. The host adds
+`--variations` to allow a small comparison. Leave it off to inspect
+only the current draft. With the synthetic lean example, ask “Which
+allowed change reduces travel at the reach?” Then ask “How far does
+the head move into that pose in each version?”
+
+```sh
+"$PWD/.venv/bin/python" "$PWD/examples/investigate.py" --serve   --draft "$draft" "$digest" --variations
+```
+
+The client uses the turn and draft references from `inspect_character`
+with `propose_variations`. Choose `less_travel` or `more_travel`. The
+two options change one setting each. Pass the selected `proposal_ref`
+with the same turn and draft to `inspect_proposal`. A repeat uses the
+existing result. You can still ask about the original stop.
+
+The ranking adds distances for protected joints going into and out of
+the reach. A smaller total says nothing about contact or perceived
+quality. Inspect the individual distances and ticks. Only you can
+change the draft. If the file changes, approve the new version and
+start a fresh connection.
+
+To check the same result without a viewer, use a new directory. Run
+these commands in the checkout with the same draft path and digest.
+
+```sh
+out=$(mktemp -d)
+.venv/bin/python examples/investigate.py --draft "$draft" "$digest"   --propose less_travel > "$out/result.json"
+.venv/bin/python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["request"]))'   < "$out/result.json" > "$out/request.json"
+.venv/bin/python examples/investigate.py --draft "$draft" "$digest"   --replay-proposals "$out/request.json" > "$out/again.json"
+cmp "$out/result.json" "$out/again.json"
+```
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
@@ -1972,6 +2007,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Compare allowed changes | [Draft alternatives](#ask-for-a-smaller-or-larger-movement) | MCP `propose_variations` and `inspect_proposal` or `--propose` | Approve the draft and choose any edit | `unavailable` — check access and reopen the current draft |
 | Check a shared character choice | [Hand comparison](#ask-why-a-variation-was-rejected) | MCP `inspect_character_choice` and `inspect_hand_measurements` | Approve the recording and choose whether to share one note | `unavailable` — check positions separately or reconnect after approval |
 | Ask about a character change | [Draft in chat](#ask-about-a-draft-in-chat) | MCP `inspect_character` | Approve the draft and choose whether to open a frame | `unavailable` — check the recording and start a fresh review |
 | Save a reason | [Hand comparison](#reopen-the-exact-hand-movement) | `character_note.py --import-note` | Review and import the choice yourself | `stale_decision` — reopen history before making a new choice |

@@ -10,6 +10,7 @@ from .action_tools import ActionSession, ApprovedAction
 from .answer import AnswerInvestigation, answer_review
 from .character_decisions import CharacterFollowUp
 from .character_review import CharacterReview
+from .character_variations import GOALS, Variations
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
@@ -64,6 +65,7 @@ async def _serve(
     inspection: Inspection | None = None,
     pending: PendingReturn | Investigation | None = None,
     character: CharacterReview | None = None,
+    variations: Variations | None = None,
     follow_up: CharacterFollowUp | None = None,
 ) -> None:
     try:
@@ -205,6 +207,31 @@ async def _serve(
         required=["turn_ref"],
         oneOf=[{"maxProperties": 1}, {"required": ["draft_ref", "sample"]}],
     )
+    variation_tools = {}
+    if variations and character and variations.review is character:
+        selection = {"turn_ref": {"type": "string"}, "draft_ref": {"type": "string"}}
+        for name, description, field in (
+            (
+                "propose_variations",
+                (
+                    "After inspect_character, compare single setting changes for less or more total "
+                    "travel of protected joints into and out of the pose. Never infer quality or contact. "
+                    "Follow one choice with inspect_proposal. This read leaves the draft unchanged."
+                ),
+                {"goal": {"type": "string", "enum": list(GOALS)}},
+            ),
+            (
+                "inspect_proposal",
+                (
+                    "Use a proposal_ref from propose_variations. Compare the same joints and source ticks "
+                    "in the original, current parent and proposal. Only the reviewer can apply a change."
+                ),
+                {"proposal_ref": {"type": "string"}},
+            ),
+        ):
+            offered = tool(name, description, selection | field)
+            offered.input_schema["required"] = list(selection | field)
+            variation_tools[name] = offered
     moment = tool(
         "cite_moment",
         "Cite the approved timing. The next sample and peak may differ. "
@@ -275,6 +302,7 @@ async def _serve(
                         tools.append(answer)
                         if character and character.available(connection, pending):
                             tools.append(draft)
+                            tools.extend(variation_tools.values())
                     tools.append(moment)
             if (
                 isinstance(pending, PendingReturn)
@@ -331,6 +359,12 @@ async def _serve(
             and args.keys() <= draft.input_schema["properties"].keys()
         ):
             result = character.read(connection, pending, **args)
+        elif (
+            params.name in variation_tools
+            and offers_answer()
+            and args.keys() == variation_tools[params.name].input_schema["properties"].keys()
+        ):
+            result = variations.read(connection, pending, **args)
         elif (
             params.name == "model_comparison"
             and model
