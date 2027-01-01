@@ -3,9 +3,10 @@
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
+from stat import S_ISREG
 from typing import Literal
 
 from pydantic import BaseModel, NonNegativeInt
@@ -177,6 +178,26 @@ class DecisionHistory:
 class SharedDecision:
     history: DecisionHistory
     reference: str
+    _approval: tuple[int, int, int] | None = field(init=False, repr=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "_approval", self._version())
+
+    def _version(self):
+        if not isinstance(self.reference, str) or not re.fullmatch(
+            "[0-9a-f]{64}", self.reference
+        ):
+            return None
+        grant = self.history.root / f"{self.reference}.shared"
+        try:
+            if self.history.root.is_symlink():
+                return None
+            stat = grant.lstat()
+            if not S_ISREG(stat.st_mode) or stat.st_size != 64:
+                return None
+        except OSError:
+            return None
+        return stat.st_dev, stat.st_ino, stat.st_ctime_ns
 
     def import_history(self, connection: ReviewConnection, folder: Path):
         note = self.read(connection)
@@ -185,9 +206,12 @@ class SharedDecision:
 
     def read(self, connection: ReviewConnection) -> dict:
         try:
-            note = self.history._current(connection, self.reference)
+            _require(self._approval is not None and self._version() == self._approval)
             grant = self.history.root / f"{self.reference}.shared"
             _require(grant.read_bytes() == self.reference.encode())
+            _require(self._version() == self._approval)
+            note = self.history._current(connection, self.reference)
+            _require(self._version() == self._approval)
             return note
         except Exception:  # noqa: BLE001 - Host grant failures can include private details.
             return {

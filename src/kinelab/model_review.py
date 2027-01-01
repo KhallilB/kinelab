@@ -258,6 +258,13 @@ def _cohort(
     )
 
 
+def recommendation(cohorts):
+    eligible = all(
+        c.status == "within_tolerance" and not any(r.failures for r in c.rows) for c in cohorts
+    )
+    return "human_review" if eligible else "withheld"
+
+
 def compare_models(
     root: Path,
     plan: ReviewPlan,
@@ -338,9 +345,7 @@ def compare_models(
                     )
                 )
         cohorts.append(_cohort(plan, split, rows, missing))
-    eligible = all(
-        c.status == "within_tolerance" and not any(r.failures for r in c.rows) for c in cohorts
-    )
+    outcome = recommendation(cohorts)
     _require_approval(key, is_approved)
     return Report(
         plan=key,
@@ -354,5 +359,5 @@ def compare_models(
         omitted_start=start,
         omitted_end=end,
         cohorts=tuple(cohorts),
-        recommendation="human_review" if eligible else "withheld",
+        recommendation=outcome,
     )
