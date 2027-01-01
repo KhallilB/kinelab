@@ -34,6 +34,7 @@ MODULES = {
     "kinelab/observations.py",
     "kinelab/observed_motion.py",
     "kinelab/capability.py",
+    "kinelab/figures.py",
     "kinelab/context.py",
     "kinelab/onboarding.py",
     "kinelab/inspection_pack.py",
