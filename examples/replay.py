@@ -2,6 +2,8 @@
 
 import json
 import sys
+from base64 import b64encode
+from hashlib import sha256
 from math import dist
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,6 +32,16 @@ def example(selection=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--build"]:
+        folder = Path(__file__).resolve().parents[1] / "studio/replay/dist"
+        page = folder / "index.html"
+        if not page.exists() or "REPLAY_DIGEST" not in page.read_text():
+            raise SystemExit("Build the reviewer page again before saving a snapshot.")
+        body = json.dumps(example(), allow_nan=False).encode()
+        digest = b64encode(sha256(body).digest()).decode()
+        (folder / "replay.json").write_bytes(body)
+        page.write_text(page.read_text().replace("REPLAY_DIGEST", digest))
+        raise SystemExit(0)
     try:
         if len(sys.argv) > 2:
             raise ValueError

@@ -160,6 +160,37 @@ For a live review, pass the current connection, approved investigation,
 turn and citation to `kinelab.replay_view.replay`. Check access on every
 open. A saved selection alone grants no access.
 
+### See the positions behind the answer
+
+Use the optional replay when you need to compare positions. It starts
+paused at the same synthetic contact as the chat example. The ball is
+one metre farther along in the candidate at sample 8. This distance
+cannot explain the timing change.
+
+From the checkout with the Python environment above, run these commands.
+
+```sh
+npm --prefix studio ci --ignore-scripts
+(
+  cd studio &&
+  node_modules/.bin/vite build replay &&
+  ../.venv/bin/python ../examples/replay.py --build &&
+  ../.venv/bin/python -m http.server 4189 --bind 127.0.0.1 --directory replay/dist
+)
+```
+
+Open [the paired view](http://127.0.0.1:4189/). Use **Next** or
+**Previous** to step both versions. **Contact · 8** returns to the
+citation. **Exchange example** shows an illustrative rig. The recording
+has only the runner and ball positions. Press Ctrl+C to stop the server.
+
+To check the frame in the terminal, pass the part after `#` in the link
+to the text example above. If the link fails, reopen the citation and
+rebuild the page.
+Anyone on this computer can read the static example while it is served.
+Keep it separate from rating sessions. For live data a host must check
+access again on every open.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
@@ -1691,7 +1722,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
-| Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
+| Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
