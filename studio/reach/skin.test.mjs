@@ -34,6 +34,14 @@ function fixture(bad=''){
   const knee=joint(side+'LowerLeg',leg,0,-.45)
   joint(side+'Foot',knee,0,-.45)
  }
+ if(bad==='chest'||bad==='torso'){
+  const chest=joint('chest',bad==='chest'?nodes.findIndex(n=>n.name==='leftHand'):spine,0,.1)
+  if(bad==='torso'){
+   nodes[chest].children=nodes[spine].children.filter(i=>i!==chest)
+   for(const i of nodes[chest].children)nodes[i].translation[1]-=.1
+   nodes[spine].children=[chest]
+  }
+ }
  const doc={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0,nodes.length]}],nodes,accessors:[],bufferViews:[]}
  const chunks=[]
  function add(arr,type,num,size){
@@ -59,7 +67,7 @@ function fixture(bad=''){
  doc.materials=[{doubleSided:true,pbrMetallicRoughness:{baseColorFactor:[1,0,0,1],metallicFactor:0}}]
  if(bad==='missing')nodes.find(n=>n.name==='leftHand').name='other'
  if(bad==='image')doc.images=[{uri:'https://example.invalid/texture'}]
- if(bad==='vrm'){
+ if(['vrm','chest','torso'].includes(bad)){
   doc.extensionsUsed=['VRMC_vrm']
   doc.extensions={VRMC_vrm:{specVersion:'1.0',humanoid:{humanBones:Object.fromEntries(nodes.map((n,i)=>[n.name,{node:i}]))}}}
   nodes.forEach((n,i)=>n.name='b'+i)
@@ -93,12 +101,12 @@ export async function checkModels(page,html) {
   })
  }
  assert.deepEqual(await painted(),[false,false])
- for (const bad of ['missing','external','image','parent','mirrored','bent']){
+ for (const bad of ['missing','external','image','parent','mirrored','bent','chest']){
   await choose(bad)
   assert.match(await item('modelState').innerText(),/Couldn’t/)
   assert.equal(await item('remove').isVisible(),false)
  }
- for(const kind of ['glb','vrm']){
+ for(const kind of ['glb','torso','vrm']){
   await choose(kind)
   assert.match(await item('modelState').innerText(),/both/)
   assert.deepEqual(await painted(),[true,true])

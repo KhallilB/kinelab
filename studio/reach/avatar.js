@@ -1,12 +1,26 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
-const parents={hips:null,spine:'hips',head:'spine'}
+const parents={hips:null,spine:'hips',chest:'spine',upperChest:'chest',neck:'upperChest',head:'neck',jaw:'head'}
+const required=new Set(['hips','spine','head'])
+const strictParent=new Set(['upperChest'])
 for(const side of ['left','right']){
- for(const [a,b,c,base] of [['UpperArm','LowerArm','Hand','spine'],['UpperLeg','LowerLeg','Foot','hips']]){
-  parents[side+a]=base
-  parents[side+b]=side+a
-  parents[side+c]=side+b
+ parents[side+'Eye']='head'
+ parents[side+'Shoulder']='upperChest'
+ parents[side+'Toes']=side+'Foot'
+ for(const chain of [['Shoulder','UpperArm','LowerArm','Hand'],['hips','UpperLeg','LowerLeg','Foot']]){
+  for(let i=1;i<chain.length;i++){
+   required.add(side+chain[i])
+   parents[side+chain[i]]=chain[i-1]==='hips'?'hips':side+chain[i-1]
+  }
+ }
+ for(const digit of ['Thumb','Index','Middle','Ring','Little']){
+  const parts=digit==='Thumb'?['Metacarpal','Proximal','Distal']:['Proximal','Intermediate','Distal']
+  for(const [i,part] of parts.entries()){
+   const name=side+digit+part
+   parents[name]=i?side+digit+parts[i-1]:side+'Hand'
+   if(i)strictParent.add(name)
+  }
  }
 }
 
@@ -64,6 +78,7 @@ function bind({scene,parser}){
  const map=vrm?.humanoid?.humanBones
  if(vrm&&!map)throw Error('missing humanoid')
  const names=new Map(Object.entries(map??{}).map(([name,b])=>[b.node,name]))
+ if(map&&names.size!==Object.keys(map).length)throw Error('duplicate mapping')
  const nodes=new Map(),skinned=new Set()
  scene.traverse(o=>{
   if(o.isLight)o.visible=false
@@ -78,14 +93,20 @@ function bind({scene,parser}){
   if(nodes.has(key))throw Error('duplicate joint')
   nodes.set(key,o)
  })
- const need=Object.keys(parents)
+ for(const name of required){
+  if(!skinned.has(nodes.get(name)))throw Error('missing skin joint')
+ }
+ for(const name of Object.keys(map??{})){
+  if(!nodes.has(name))throw Error('missing mapped node')
+ }
  const byNode=new Map([...nodes].map(([name,node])=>[node,name]))
- for(const name of need){
-  const node=nodes.get(name)
-  if(!node||!skinned.has(node))throw Error('missing skin joint')
+ for(const [name,node] of nodes){
+  let expected=parents[name]
+  if(strictParent.has(name)&&!nodes.has(expected))throw Error('missing parent')
+  while(expected&&!nodes.has(expected))expected=parents[expected]
   let parent=node.parent
   while(parent&&!byNode.has(parent))parent=parent.parent
-  if((byNode.get(parent)??null)!==parents[name])throw Error('hierarchy')
+  if((byNode.get(parent)??null)!==expected)throw Error('hierarchy')
  }
  const pos=k=>nodes.get(k).getWorldPosition(new T.Vector3())
  const hip=pos('hips'),height=hip.y-(pos('leftFoot').y+pos('rightFoot').y)/2
@@ -106,7 +127,7 @@ function bind({scene,parser}){
  const scale=.9/height
  if(!Number.isFinite(scale)||scale<=0)throw Error('scale')
  root.scale.setScalar(scale)
- const rest=new Map(need.map(k=>{
+ const rest=new Map([...required].map(k=>{
   const node=nodes.get(k)
   return [k,{node,local:node.quaternion.clone(),world:node.getWorldQuaternion(new T.Quaternion())}]
  }))
