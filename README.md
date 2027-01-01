@@ -1170,6 +1170,22 @@ A missing trace gives insufficient evidence. Only a policy that explicitly
 declares the check inapplicable can skip it. A verified trace establishes
 agreement with those event and sampling rules alone.
 
+## Check an imported measurement
+
+Use `kinelab.metric_parity.check_parity` to compare an approved reference
+with an import. Supply a `Fixture` for each run, the pinned comparison
+reader and the two independently approved receipt hashes in that order.
+Each receipt must cover both `observations` and `basis` outputs.
+
+First check the unit, direction, eligible count and denominator in each
+window. A change to the measurement rules gives a basis mismatch. Compare
+the original numbers within tolerance before rounding them for display.
+An interval with no eligible frames has no value.
+
+For example, the toe can stay still in all four frames while the heel
+moves 24 mm. A near-still toe is a proxy. Check contact separately before
+drawing a conclusion about support. The original scorer owns that measurement.
+
 ## Count training examples before mining
 
 Use `TrainingPool.freeze` in Python to count distinct usable windows per
@@ -1380,6 +1396,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
 | Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Compare two models | [Host requirements](#compare-two-saved-models) | Python `compare_models` | Pin the models and independent sources | `split_conflict` — check both source catalogs |
+| Check an imported measurement | Python only | `kinelab.metric_parity` | Pin both receipts and supply both measurement rules | `basis_mismatch` — reconcile definitions before comparing values |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
