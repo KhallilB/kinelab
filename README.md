@@ -127,6 +127,37 @@ Keep the directory and reference together to reopen this record.
 Closing chat doesn’t delete the record or the sheet. The separate
 scorecard and unlinked replay cannot verify this timing comparison.
 
+### See the positions behind the answer
+
+Use the optional replay when you need to compare positions. It starts
+paused at the same synthetic contact as the chat example. The ball is
+one metre farther along in the candidate at sample 8. This distance
+cannot explain the timing change.
+
+From the checkout with the Python environment above, run these commands.
+
+```sh
+npm --prefix studio ci --ignore-scripts
+(
+  cd studio &&
+  node_modules/.bin/vite build replay &&
+  ../.venv/bin/python ../examples/replay.py --build &&
+  ../.venv/bin/python -m http.server 4189 --bind 127.0.0.1 --directory replay/dist
+)
+```
+
+Open [the paired view](http://127.0.0.1:4189/). Use **Next** or
+**Previous** to step both versions. **Contact · 8** returns to the
+citation. **Exchange example** shows an illustrative rig. The recording
+has only the runner and ball positions. Press Ctrl+C to stop the server.
+
+For text, run `.venv/bin/python examples/replay.py`. To check the
+selected sample again, pass the part after `#` in the link as its only
+argument. If the link fails, reopen the citation and rebuild the page.
+Anyone on this computer can read the static example while it is served.
+Keep it separate from rating sessions. For live data a host must check
+access again on every open.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
