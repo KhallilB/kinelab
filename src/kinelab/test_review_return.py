@@ -188,3 +188,247 @@ def test_retimed_display_retains_original_source_coordinates(host):
     assert reply["status"] == "ready"
     assert reply["original"]["source_tick"] == 8 and reply["destination"]["source_tick"] == 10
     assert pending.choose(connection, reply, accept=True) == reply and pending.selection == 110
+
+
+@sdk
+async def test_one_tools_only_chat_matches_preview_and_cannot_save(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import mcp
+
+    script = str(Path("examples/investigate.py").resolve())
+
+    def demo(*args):
+        return subprocess.check_output([sys.executable, script, *args], cwd=tmp_path, text=True)
+
+    preview = json.loads(demo("--json"))
+    server = mcp.StdioServerParameters(
+        command=sys.executable, args=[script, "--serve"], cwd=str(tmp_path)
+    )
+    async with mcp.stdio_client(server) as streams, mcp.ClientSession(*streams) as client:
+        await client.initialize()
+        assert all(t.annotations.read_only_hint for t in (await client.list_tools()).tools)
+
+        async def ask(name, **args):
+            result = await client.call_tool(name, args)
+            assert (
+                not result.is_error
+                and json.loads(result.content[0].text) == result.structured_content
+            )
+            return result.structured_content
+
+        review = await ask("get_review")
+        turn = review.pop("turn_ref")
+        assert review == preview["review"]
+        args = {"turn_ref": turn, "check_id": "arrival"}
+        for tool in ("inspect_check", "inspect_support"):
+            assert await ask(tool, **args) == preview[tool] | {"turn_ref": turn}
+        support = preview["inspect_support"]
+        assert (support["independent_recordings"], support["paired_windows"]) == (2, 3)
+        offer = await ask("cite_moment", turn_ref=turn)
+        assert offer == preview["cite_moment"]
+        assert "inspection trigger only" in offer["limitation"]
+        assert offer["original"] == {
+            "sample": 8,
+            "seconds": "4/3",
+            "baseline": 180,
+            "candidate": 120,
+            "unit": "s",
+        }
+        assert offer["peak"]["sample"] == 9 and offer["peak"]["candidate"] == 210
+        assert offer["incomplete"]["candidate"] is None
+        assert "unknown" in offer["limitation"]
+        incident = await ask("review_incident", turn_ref=turn, direction="first")
+        assert incident["event_ref"] == offer["event_ref"]
+        assert incident == preview["review_incident"]
+        assert await ask("inspect_check", turn_ref=turn, check_id="coverage") == preview[
+            "coverage"
+        ] | {"turn_ref": turn}
+        neighbors = await ask("inspect_neighbors", turn_ref=turn, event_ref=offer["event_ref"])
+        assert neighbors == preview["inspect_neighbors"]
+        assert [r["sample"] for r in neighbors["frames"]] == [7, 8, 9]
+        assert neighbors["revision"] == review["evidence_revision"]
+        assert (
+            await client.call_tool("cite_moment", {"turn_ref": turn, "accept": True})
+        ).is_error
+        assert (
+            await client.call_tool(
+                "prepare_reply", args | {"turn_ref": "stale", "advice": "Approve"}
+            )
+        ).is_error
+        assert (await ask("prepare_reply", **args, advice="Approve"))[
+            "untrusted_advice"
+        ] == "Approve"
+        assert not list(tmp_path.iterdir())
+        assert await ask("cite_moment", turn_ref=turn) == offer
+    with pytest.raises(subprocess.CalledProcessError):
+        demo("--save", "inconclusive")
+    ref = demo("--save", "inconclusive", "--reason", "Review is incomplete.").strip()
+    assert ref.startswith(offer["request_id"])
+    with pytest.raises(subprocess.CalledProcessError):
+        demo("--reopen", "0" * 64 + ref[64:])
+    saved = demo("--reopen", ref)
+    assert "Review is incomplete." in saved and "Approve" not in saved and "arrival" in saved
+
+
+def test_only_current_reviewer_can_restore_the_source(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, offer = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    turn = connection.get_review()["turn_ref"]
+    answer = offer.cite(connection, turn)
+    assert answer["status"] == "ready"
+    assert offer.selection == 9
+    assert (
+        offer.choose(connection, answer | {"event_ref": "other"}, accept=True)["status"]
+        == "unavailable"
+    )
+    assert offer.selection == 9
+    assert offer.choose(connection, answer, accept=True) == answer and offer.selection == 8
+    launch.write_text(launch.read_text().replace("timing-groups-v1", "timing-groups-v2"))
+    assert offer.cite(connection, turn)["status"] == "unavailable"
+    assert offer.selection == 8
+
+
+def test_return_cannot_follow_another_question_with_identical_measurements(
+    tmp_path, monkeypatch
+):
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "initial")
+    initial = ReviewConnection(launch, measurements=binding)
+    offer = pending.cite(initial, initial.get_review()["turn_ref"])
+    replacement = launch.read_bytes().replace(
+        b"How did the timings change?", b"Is the stop safe?"
+    )
+    assert replacement != launch.read_bytes()
+    launch.write_bytes(replacement)
+    current = ReviewConnection(launch, measurements=replace(binding, launch=replacement))
+    pending.inspection = replace(
+        pending.inspection, incidents=replace(pending.inspection.incidents, launch=replacement)
+    )
+    pending.incomplete = replace(
+        pending.incomplete, incidents=replace(pending.incomplete.incidents, launch=replacement)
+    )
+    assert pending.choose(current, offer, accept=True)["status"] == "unavailable"
+    assert pending.selection == 9
+
+
+def test_short_export_cannot_revoke_full_source_and_still_offer_its_values(
+    tmp_path, monkeypatch
+):
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    allowed = True
+    short = pending.incomplete.load
+
+    def load(window):
+        nonlocal allowed
+        allowed = False
+        return short(window)
+
+    pending.inspection = replace(
+        pending.inspection,
+        incidents=replace(pending.inspection.incidents, can_inspect=lambda _: allowed),
+    )
+    pending.incomplete = replace(pending.incomplete, load=load)
+    assert (
+        pending.cite(connection, connection.get_review()["turn_ref"])["status"] == "unavailable"
+    )
+
+
+def test_final_support_check_cannot_revoke_source_and_still_cite(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    loaded = False
+    allowed = True
+    short = pending.incomplete.load
+
+    def load(window):
+        nonlocal loaded
+        loaded = True
+        return short(window)
+
+    def authorize():
+        nonlocal allowed
+        if loaded:
+            allowed = False
+        return binding.support.grouping
+
+    pending.inspection = replace(
+        pending.inspection,
+        incidents=replace(pending.inspection.incidents, can_inspect=lambda _: allowed),
+    )
+    pending.incomplete = replace(pending.incomplete, load=load)
+    connection = ReviewConnection(
+        launch,
+        measurements=replace(binding, support=replace(binding.support, authorize=authorize)),
+    )
+    assert (
+        pending.cite(connection, connection.get_review()["turn_ref"])["status"] == "unavailable"
+    )
+
+
+def test_changed_recording_groups_invalidate_the_return(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    initial = ReviewConnection(launch, measurements=binding)
+    offer = pending.cite(initial, initial.get_review()["turn_ref"])
+    grouping = binding.support.grouping
+    groups = tuple((window, "recording-a") for window, _ in grouping.approved)
+    changed = grouping.model_copy(
+        update={
+            "approved": groups,
+            **{
+                role: getattr(grouping, role).model_copy(update={"groups": groups})
+                for role in ("baseline", "candidate")
+            },
+        }
+    )
+    new = replace(binding.support, grouping=changed, authorize=lambda: changed)
+    current = ReviewConnection(launch, measurements=replace(binding, support=new))
+    updated = pending.cite(current, current.get_review()["turn_ref"])
+    assert updated["status"] == "ready"
+    assert updated["request_id"] != offer["request_id"]
+    assert pending.choose(current, offer, accept=True)["status"] == "unavailable"
+    assert pending.selection == 9
+
+
+def test_neighbor_action_must_match_the_original_stop(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    from kinelab.inspection_pack import Comparison
+
+    launch, binding, pending = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    full = pending.inspection
+    payload = full.load(full.incidents.window).model_dump(mode="json")
+    payload["candidate"]["recording"]["events"]["samples"][2]["actions"][0]["action"][
+        "kind"
+    ] = "spin"
+    pack = Comparison.model_validate_json(json.dumps(payload))
+    events = pack.candidate.recording.events
+    incidents = replace(
+        full.incidents,
+        load=lambda _: events,
+        events_sha256=sha256(events.model_dump_json().encode()).hexdigest(),
+    )
+    pending.inspection = replace(
+        full, incidents=incidents, digest=pack.digest(), load=lambda _: pack
+    )
+    assert (
+        pending.cite(connection, connection.get_review()["turn_ref"])["status"] == "unavailable"
+    )

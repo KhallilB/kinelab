@@ -16,9 +16,12 @@ from kinelab.review_mcp import serve
 from kinelab.review_queue import IncidentReview, review_incident
 
 
-def demo(launch, *, gap=False):
+def demo(launch, *, gap=False, timing=False):
     window = WindowRef(
-        project="movement", recording_id="demo", revision="partial", interval_id="stop"
+        project="movement",
+        recording_id="recording-a" if timing else "demo",
+        revision="timing-groups-v1" if timing else "partial",
+        interval_id="stop",
     )
     contact = ObservedAction(
         event_id="contact",
@@ -28,19 +31,34 @@ def demo(launch, *, gap=False):
         ),
     )
     ticks = (7, 8) if gap else (7, 8, 9)
-    events = EventList(
-        window=window,
-        source_timebase=Timebase(numerator=1, denominator=6),
-        samples=tuple(
-            DisplayedSample(
-                displayed_sample=tick,
-                seconds=Fraction(tick, 6),
-                source_tick=tick,
-                actions=(contact,) if tick == 8 else (),
+
+    def samples(offset):
+        def actions(tick):
+            if not timing:
+                return (contact,) if tick == 8 else ()
+            values = (90, 120, 210) if offset else (90, 180, 150)
+            value = Diagnostic(
+                metric_id="arrival",
+                unit="s",
+                value=Fraction(values[tick - 7]),
+                maximum=Fraction(110),
             )
-            for tick in ticks
-        ),
-    )
+            return (contact.model_copy(update={"measurements": (value,)}),)
+
+        return EventList(
+            window=window,
+            source_timebase=Timebase(numerator=1, denominator=6),
+            samples=tuple(
+                DisplayedSample(
+                    displayed_sample=tick,
+                    seconds=Fraction(tick, 6),
+                    source_tick=tick,
+                    actions=actions(tick),
+                )
+                for tick in ticks
+            ),
+        )
+
     frame = CoordinateFrame(
         frame_id="court",
         origin="corner",
@@ -65,7 +83,7 @@ def demo(launch, *, gap=False):
         if not gap:
             observations[9] = {"front": 1} if offset else {"front": 1, "back": 3}
         return Track(
-            recording=RecordingEvidence(frame=frame, events=events, poses=poses),
+            recording=RecordingEvidence(frame=frame, events=samples(offset), poses=poses),
             observations=observations,
         )
 
@@ -85,6 +103,7 @@ def demo(launch, *, gap=False):
             LayerClock(name="back", frames=4, fps=2, offset=0),
         ),
     )
+    events = pack.candidate.recording.events
     source = IncidentReview(
         launch.read_bytes(),
         window,
