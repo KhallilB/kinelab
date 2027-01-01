@@ -1895,6 +1895,22 @@ clearance. A missing observation needs more evidence. A failed reading
 exceeds the project's limit. Check units before comparing values.
 Kinelab does not infer poses or choose thresholds for you.
 
+## Turn off one preprocessing step
+
+Use `kinelab.ablation.ablate` to check the effect of removing line feeds
+or spaces in a synthetic byte count. Freeze the project, policy revision,
+source digest per split and both sets of preprocessing flags in an
+`AblationPlan`. Only the named factor may change from true to false.
+
+Supply a project admission gate, a stable reader and an approval check for
+the plan fingerprint. The runner measures both versions with the same byte
+counter. Save the plan and each returned receipt. A zero means the count
+stayed the same. A negative effect means the second version had fewer bytes.
+This example cannot tell you whether a model improved.
+
+If approval or a source changes, check all splits before trying again.
+Use independent inputs and a new approval for a changed plan.
+
 ## Count lines in a restricted preview
 
 On macOS you can count newline bytes in one admitted synthetic input.
@@ -2086,6 +2102,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Task | Screen | Command | Your decision | If the check stops |
 |---|---|---|---|---|
 | Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
+| Turn off one step | [Synthetic byte count](#turn-off-one-preprocessing-step) | Python `ablate` | Freeze both settings and approve each source | `invalid_attribution` — change only the named factor |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
 | Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
