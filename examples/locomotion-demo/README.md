@@ -43,24 +43,18 @@ and `-`. Letter case matters. Interval order doesn't.
 
 In a script, check both the exit code and the JSON status. Stop if either is
 missing, unfamiliar or inconsistent. Results omit paths and interval names.
-Try [partial.toml](partial.toml) as the candidate. The result shows
-`candidate.missing` is 1. Compare the interval names in the candidate
-and the plan to find the missing stop.
 
-## View the report
+## Restore a missing interval
 
-Run this from the **repository root** and open `report.html` in a browser.
-It shows the incomplete and complete samples side by side on wide screens.
+From this folder, check [partial.toml](partial.toml) first. Then try the
+complete candidate with the same plan and baseline.
 
 ```sh
-uv run --locked python examples/report.py > report.html
+uv run --locked kinelab preflight plan.toml baseline.toml partial.toml --json
+uv run --locked kinelab preflight plan.toml baseline.toml candidate.toml --json
 ```
 
-The report works offline without JavaScript. For optional [KBUI](https://github.com/KhallilB/kbui)
-styles, run this once from the same directory and refresh the page.
-
-```sh
-npm install --no-save --package-lock=false --ignore-scripts @kb.ui/css@0.17.0
-```
-
-The page reads the stylesheet from disk. Keep its MIT license if you share it.
+The first check exits with 1. The candidate missed the stop, so
+`candidate.missing` is 1. The second exits with 0 and reports no gaps.
+The files stay unchanged. To check a separate synthetic stop in chat,
+[ask what each run missed](../../README.md#ask-about-a-stop-in-chat).

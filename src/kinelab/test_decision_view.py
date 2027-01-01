@@ -112,10 +112,8 @@ def test_export_and_observation_disagreement_blocks_even_with_valid_hashes(monke
 
 
 def test_both_readings_missing_still_identifies_the_planned_unit():
-    from kinelab.decision_view import decision_page
-
     view = decision_view(**sample(missing=True))
     missing = view.rows[1].model_copy(update={"unit": "s", "baseline": None})
     only = view.model_copy(update={"rows": (missing,)})
     assert "missing (s)" in only.text()
-    assert "missing (s)" in decision_page(only)
+    assert json.loads(only.model_dump_json())["rows"][0]["unit"] == "s"
