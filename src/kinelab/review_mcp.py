@@ -11,6 +11,7 @@ from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
+from .repeat import Repeat
 from .review_brief import Resume
 from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
 from .review_return import Investigation, PendingReturn
@@ -50,6 +51,7 @@ async def serve(
 async def _serve(
     connection: ReviewConnection,
     *,
+    repeat: Repeat | None = None,
     decision: SharedDecision | None = None,
     job: JobReview | None = None,
     action: ApprovedAction | None = None,
@@ -188,6 +190,14 @@ async def _serve(
         tools = [overview] if page["status"] == "ready" else []
         if tools and available():
             tools.append(review)
+            if repeat and repeat.connection is connection:
+                preview = tool(
+                    "preview_repeat",
+                    "Compare the host-selected export with saved settings. Only the operator can save a separate result outside chat.",
+                    {"turn_ref": {"type": "string"}},
+                )
+                preview.input_schema["required"] = ["turn_ref"]
+                tools.append(preview)
             if decision and decision.read(connection)["status"] == "ready":
                 tools.append(
                     tool(
@@ -235,6 +245,8 @@ async def _serve(
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = question()
+        elif params.name == "preview_repeat" and repeat and args.keys() == {"turn_ref"}:
+            result = repeat.preview(connection, **args)
         elif params.name in action_tools:
             item, handler = action_tools[params.name]
             if args.keys() == item.input_schema["properties"].keys():

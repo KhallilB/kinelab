@@ -490,6 +490,28 @@ Call `get_review` and use the new turn with `inspect_check` for
 restore the original files. If permission expired, ask the host to
 approve the comparison again.
 
+### Try another export in the same chat
+
+Ask “Would the next export fit this comparison?” Start the temporary
+server below and use `get_review`, then `preview_repeat` with its
+`turn_ref`. The host picks the new export. Chat can inspect the preview
+but cannot save it.
+
+```sh
+.venv/bin/python examples/repeat_comparison.py --serve
+```
+
+Use `--json` instead of `--serve` to check the result locally. The new
+export matches three samples. Add `--clock` to see the changed timebase
+or `--missing` to see why one missing sample blocks the comparison.
+
+To keep a separate compatibility snapshot, use `--save` in a trusted
+directory and confirm once with `y`. A blocked preview needs no prompt.
+The JSON links to the original comparison and leaves it intact. It
+contains no new score. Each example starts a temporary project, so its
+parent reference expires on exit. A persistent host must retain the
+original project and approved mappings and provide stable reads.
+
 ### Ask a local MCP client for the same counts
 
 The host chooses a trusted catalog and one comparison. From the repository
@@ -888,6 +910,26 @@ If a reply goes missing, send the same choice again or resume.
 A different choice returns `choice_conflict` and keeps the original.
 For `resume_required`, check the store and resume. For `access_denied`,
 ask the host to check the session.
+
+### Check the control trial first
+
+A study owner can use `kinelab.controls.ControlTrial` with the same
+rating host. Predeclare separate control and scored recordings, the
+minimum number of independent sources and the largest allowed imbalance
+in `ControlProtocol`. Supply a current grant with the verified stimulus
+digest, approved protocol and both pairs of run IDs.
+
+1. Serve `trial.collect()` through `rating_app` for the control round.
+2. Call `trial.review()`. Incomplete or too few independent recordings
+   give `insufficient`. An excess of votes for one side or one reference
+   for any rater gives `failed`. Neither result opens scoring.
+3. Review the evidence. For a passing round, the owner can include the
+   result fingerprint in the grant. Serve only assignments returned by
+   `trial.release()`. A late withdrawal may leave a private assignment
+   on disk. Never serve it directly.
+
+Changed answers, stimuli or rules require another check. A passing
+control says nothing about which movement people prefer.
 
 ## Preview an experiment
 
@@ -1370,6 +1412,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
 | Check required events | Python only | `check_authority` | Set exact events and limits | `event_mismatch` — inspect the first affected interval |
+| Try a replacement export | [Chat or terminal](#try-another-export-in-the-same-chat) | MCP `preview_repeat` | Host selects the candidate and confirms saves separately | `unavailable` — recheck both mappings and grants |
 | Count recordings | [Chat or terminal](#count-independent-recordings-in-chat) | MCP `inspect_support` or `examples/review_support.py --json` | Approve source assignments | `support_unknown` — verify both runs and reopen |
 | Trace a timing change | [Chat or sample client](#follow-a-number-back-to-both-runs) | MCP `inspect_check` for each permitted reading | Choose a verified comparison | `missing_measurement` — restore the missing reading and reopen |
 | Reopen a comparison | [Chat or terminal](#return-to-the-same-comparison) | `kinelab.reopen` then MCP `get_review` and `inspect_check` | Retain the reference and authorize access | `catalog_changed` — restore the approved pair |
@@ -1393,6 +1436,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
+| Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
