@@ -1,7 +1,6 @@
 """Disposable, single-browser demonstration. Anyone on this machine can participate."""
 
 import json
-from math import cos, pi, sin
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -10,29 +9,12 @@ from blind_trials import RATERS, RUNS, protocol
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from reach import stimulus as make_pair
 from starlette.exceptions import HTTPException as StaticError
 
 from kinelab.assignments import assign_trials
 from kinelab.ratings import rating_app
 from kinelab.receipt import _reject_duplicate_fields
-
-
-def pose(frame, delay, bend):
-    progress = (1 - cos(pi * min(1, max(0, (frame - delay) / (59 - delay))))) / 2
-    reach = sin(pi * progress) ** 2
-    knee = 0.16 + bend * sin(pi * min(1, progress * 3)) ** 2
-    y = 0.07 + 0.9 * cos(knee)
-    points = [(0, y, 0), (0, y + 0.52, 0), (0, y + 0.74, 0)]
-    for side in (-1, 1):
-        x, z, h = side * 0.19, 0, y + 0.51
-        points.append((x, h, z))
-        for length, angle in ((0.30, 2.07 * reach), (0.26, 0.38 + 2.16 * reach)):
-            h -= length * cos(angle)
-            z += length * sin(angle)
-            points.append((x, h, z))
-    for x in (-0.16, 0.16):
-        points.extend([(x, y, 0), (x, (y + 0.07) / 2, 0.45 * sin(knee)), (x, 0.07, 0)])
-    return points
 
 
 def demo(root, static):
@@ -87,13 +69,7 @@ def demo(root, static):
             raise HTTPException(422)
         if data["token"] not in pairs:
             raise HTTPException(403)
-        index, side = pairs[data["token"]]
-        clips = {"fps": 30}
-        for label in ("left", "right"):
-            delay = 6 if label == side else 0
-            bend = 0.25 + 0.04 * index + 0.12 * (label == side)
-            clips[label] = [pose(i, delay, bend) for i in range(60)]
-        return clips
+        return make_pair(*pairs[data["token"]])
 
     files = StaticFiles(directory=static, html=True)
     return app
