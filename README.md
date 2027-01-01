@@ -906,6 +906,15 @@ A real host must bind the report and live owner check to one connection.
 Provide unmatched examples separately. After access returns, ask for a
 fresh overview. Raters cannot read this report. No call creates assignments.
 
+## Inspect a pair of synthetic reaches
+
+Run `python examples/reach.py > reaches.json` from the checkout.
+The file contains two 60-frame clips, `left` and `right`, at 30 fps.
+Each frame has 15 points in metres, with Y pointing up. Compare wrist
+height at index 5 and the fixed feet at indices 11 and 14, starting at
+zero. One reach starts six frames later. This is a practice pair.
+It contains no participant results or answer key.
+
 ## Reopen a blind sequence
 
 Run `uv run --locked python examples/blind_trials.py` to create and reopen
