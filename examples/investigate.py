@@ -383,6 +383,8 @@ def run(args, root):
             return
         decision = SharedDecision(history, reference)
     if args.serve or args.propose or args.replay_proposals:
+        from kept import bind_versions
+
         from kinelab.receipt import _reject_duplicate_fields
 
         character = (
@@ -412,6 +414,7 @@ def run(args, root):
                 pending=pending,
                 decision=decision,
                 character=character,
+                kept=bind_versions(launch, connection, pending, args.kept, args.variations),
                 model=model,
                 variations=Variations(character) if args.variations and character else None,
             )
@@ -463,6 +466,9 @@ if __name__ == "__main__":
     mode.add_argument("--json", action="store_true")
     mode.add_argument("--propose", choices=GOALS)
     mode.add_argument("--replay-proposals", type=Path)
+    parser.add_argument(
+        "--kept", nargs=3, action="append", default=[], metavar=("FILE", "SHA256", "RECEIPT")
+    )
     parser.add_argument("--variations", action="store_true")
     mode.add_argument("--answer", action="store_true")
     mode.add_argument("--return", dest="restore", action="store_true")
@@ -486,10 +492,12 @@ if __name__ == "__main__":
     offline = args.propose or args.replay_proposals
     if args.draft and (not (args.serve or offline) or args.loop):
         parser.error("Use --draft with --serve or an offline comparison for the stop review.")
-    if (args.variations and not args.serve) or (
-        (args.variations or offline) and not args.draft
-    ):
-        parser.error("Approve a draft with --draft. Use --variations with --serve.")
+    if args.kept and (not args.serve or args.loop):
+        parser.error("Use --kept with --serve for the stop review.")
+    if args.variations and (not args.serve or not (args.draft or args.kept)):
+        parser.error("Use --variations with --serve and --draft or --kept.")
+    if offline and not args.draft:
+        parser.error("Approve a draft with --draft.")
     if args.decision is not None and (not args.serve or args.loop):
         parser.error("Use --decision with --serve for the stop review.")
     if args.loop and not (args.serve or args.json):

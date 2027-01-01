@@ -5,6 +5,7 @@ from secrets import token_hex
 from typing import get_args
 
 from .character_cohort import Actor, Appearance, Clip, CohortPlan
+from .character_library import CharacterLibrary
 from .character_review import CharacterReview
 from .character_studio import pose_stream
 from .events import resolve_settings
@@ -190,3 +191,67 @@ class Variations:
                 "status": "unavailable",
                 "next_step": "Recheck the approved draft and ask again.",
             }
+
+
+class KeptVersion:
+    """Scope an optional comparison to one explicit, current Keep."""
+
+    def __init__(self, review: CharacterReview, library: CharacterLibrary, grant, compare):
+        self.review = review
+        self.library = library
+        self.grant = grant
+        self.variations = Variations(review) if compare else None
+
+    def describe(self, connection, pending, turn_ref):
+        review = self.review
+        if (
+            self.grant is None
+            or turn_ref != review._turn
+            or not review._authorized(connection, pending)
+        ):
+            return None
+        try:
+            item = self.library.shared(self.grant)
+        except ValueError:
+            self.grant = None
+            return None
+        row = item.transition
+        return {
+            "draft_ref": review._ref,
+            "subject": item.character,
+            "original": item.original,
+            "draft": row.citation.draft,
+            "point": row.citation.point,
+            "ticks": row.citation.ticks,
+            "original_travel": row.original,
+            "draft_travel": row.draft,
+            "unit": row.unit,
+            "can_compare": self.variations is not None,
+        }
+
+    def read(self, connection, pending, **args):
+        scope = connection, pending, args["turn_ref"]
+        if self.variations and self.describe(*scope):
+            result = self.variations.read(connection, pending, **args)
+            if self.describe(*scope):
+                return result
+        return {
+            "status": "unavailable",
+            "next_step": "Ask the owner to check the latest decision.",
+        }
+
+
+def current_versions(kept, connection, pending, turn):
+    checked = [(item, item.describe(connection, pending, turn)) for item in kept]
+    rows = []
+    for item, row in checked:
+        if row is None:
+            continue
+        try:
+            # A later authorization callback may supersede an earlier decision.
+            item.library.check_heads()
+        except ValueError:
+            item.grant = None
+            continue
+        rows.append(row)
+    return rows

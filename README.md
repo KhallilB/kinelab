@@ -297,6 +297,40 @@ out=$(mktemp -d)
 cmp "$out/result.json" "$out/again.json"
 ```
 
+### Keep a version for another session
+
+[Ask about a kept version in a fresh chat](examples/one_chat.md#resume-from-a-kept-version)
+without sharing your reason. To check the decision offline, use the
+steps below.
+
+You can record a decision about the head movement into the reach.
+Start with an absolute path to the approved synthetic draft. Use a
+trusted private folder and keep the latest receipt separately.
+
+```sh
+py="$PWD/.venv/bin/python"
+examples="$PWD/examples"
+folder=$(mktemp -d)
+cd "$folder"
+"$py" "$examples/kept.py" --draft "$draft" "$digest" --preview
+```
+
+Check the original and draft distances at ticks 7 and 8. To keep
+this example, give a one-line reason of up to 240 characters.
+
+```sh
+receipt=$(printf '%s\n' 'Compare this reach again.' | \
+  "$py" "$examples/kept.py" --draft "$draft" "$digest" --choose Keep --after new)
+"$py" "$examples/kept.py" --draft "$draft" "$digest" --show "$receipt"
+```
+
+The folder holds the decision and reason in plain text. To change
+the decision, repeat the save with `--after "$receipt"` and choose
+`Revise`, `Discard` or `Keep`. Save the new receipt. The earlier
+records stay on disk. A stale receipt stops the next write. If
+reopening fails, restore the complete folder and the original draft
+before retrying. A receipt alone cannot recover missing records.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.

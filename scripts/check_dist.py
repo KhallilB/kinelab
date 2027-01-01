@@ -46,6 +46,7 @@ MODULES = {
     "kinelab/compatibility.py",
     "kinelab/figures.py",
     "kinelab/character_cohort.py",
+    "kinelab/character_library.py",
     "kinelab/character_decisions.py",
     "kinelab/context.py",
     "kinelab/onboarding.py",
