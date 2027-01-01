@@ -402,6 +402,15 @@ Only the host can accept the offer. A host can retain the pending request
 in memory across clients. Restarting this example creates a new request.
 If the recording changes, keep the current frame and reopen the request.
 
+## Inspect the local installation
+
+From a synced checkout, run `.venv/bin/python examples/diagnostics.py`
+or add `--json`. Review versions, current directory access and the sample
+runner’s executable flag locally. A missing optional package leaves
+offline coverage checks available. An unknown version means the metadata
+couldn’t be verified. These checks neither load providers nor test a job.
+The report stays separate from chat. Inspect it before sharing.
+
 ## Try it
 
 Start at the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/)
