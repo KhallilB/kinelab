@@ -393,6 +393,16 @@ summary:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
   .comparison details { border-block-start: 1px solid var(--rule); }
 }
 
+.review-page > a {
+  color: var(--cobalt);
+  font-weight: 600;
+  text-underline-offset: .25em;
+}
+.review-page > a:focus-visible, .moment h2:target {
+  outline: 3px solid currentColor;
+  outline-offset: .25rem;
+}
+.moment h2[id] { scroll-margin-top: 1rem; }
 .frames {
   margin-block: 1.75rem;
   display: grid;

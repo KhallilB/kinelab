@@ -13,7 +13,7 @@ from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
 from .review_brief import Resume
 from .review_queue import DIRECTIONS, IncidentReview, permitted, review_incident
-from .review_return import PendingReturn
+from .review_return import Investigation, PendingReturn
 
 URI = "kinelab://review/current"
 FILTERS = {
@@ -33,7 +33,7 @@ async def serve(
     resume: Resume | None = None,
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
-    pending: PendingReturn | None = None,
+    pending: PendingReturn | Investigation | None = None,
 ) -> None:
     connection = ReviewConnection(launch, measurements=measurements, resume=resume)
     await _serve(
@@ -55,7 +55,7 @@ async def _serve(
     action: ApprovedAction | None = None,
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
-    pending: PendingReturn | None = None,
+    pending: PendingReturn | Investigation | None = None,
 ) -> None:
     try:
         from mcp import MCPError, stdio_server, types
@@ -137,6 +137,8 @@ async def _serve(
         {"turn_ref": {"type": "string"}, "event_ref": {"type": "string"}},
     )
     neighbors.input_schema["required"] = ["turn_ref", "event_ref"]
+    if isinstance(pending, Investigation):
+        inspection = pending.inspection
     if inspection:
         incidents = inspection.incidents
     check_fields = {
@@ -164,7 +166,7 @@ async def _serve(
     moment = tool(
         "cite_moment",
         "Cite the approved event at two source times in seconds. Missing measurements are unknown. "
-        "Only the reviewer can open the later frame.",
+        "Only the reviewer can choose to open a frame.",
         {"turn_ref": {"type": "string"}},
     )
     moment.input_schema["required"] = ["turn_ref"]
