@@ -66,11 +66,12 @@ def test_refuse_wrong_frame_or_expired_access(session, mode, tmp_path):
 def test_final_grant_cannot_change_evidence_or_revoke_turn(session, change, tmp_path):
     connection, pending, *_ = session
     reads = 0
+    last = None
 
     def revision():
         nonlocal reads
         reads += 1
-        if reads == 6:
+        if reads == last:
             if change == "turn":
                 launch = tmp_path / "inputs" / "launch.toml"
                 launch.write_text(launch.read_text().replace("movement", "other"))
@@ -80,6 +81,8 @@ def test_final_grant_cannot_change_evidence_or_revoke_turn(session, change, tmp_
         return 0
 
     pending.grant_revision = revision
+    replay(*session)
+    last, reads = reads, 0
     with pytest.raises(ValueError, match="replay_unavailable"):
         replay(*session)
-    assert reads == 6
+    assert reads == last
