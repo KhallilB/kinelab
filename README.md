@@ -1278,6 +1278,32 @@ The two raters see opposite sides for each source. Each sees the candidate
 on the left three times. Repeated frames count against the reuse cap and
 add no trials. This example collects no responses.
 
+## Watch two reaches in chat or offline
+
+Build the viewer from a trusted checkout. Open `studio/reach/dist/reaches.html`
+and press **Play**. Try **Side** to compare the knee bends. Both views
+share a clock. Open **Movement details** for the text readings.
+
+```sh
+npm --prefix studio ci --ignore-scripts
+node studio/reach/build.mjs
+uv run --locked python examples/reach_view.py > studio/reach/dist/reaches.html
+```
+
+For a temporary MCP session, start the following process from the checkout
+with a stdio client. Call `view_reach` with `{}`. Clients that support MCP Apps
+can show the same page. Ask with `{"details":true}` for the difference in
+hip movement onset. Close the client to stop the example.
+
+```sh
+uv run --locked --extra mcp python examples/reach_view.py --serve
+```
+
+The example uses 15 synthetic points and a 22-bone subset of
+[VRM Humanoid](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md).
+The extra pivots and outlines illustrate the body. They can't establish
+contact. This example accepts no recordings and saves no votes.
+
 ## Compare two reaches by eye
 
 When you need to judge motion, try this optional synthetic practice study
