@@ -12,6 +12,15 @@
   <div id="view" hidden>
     <h1>Where did the ball move?</h1>
     <p id="source"></p>
+    <button id="try" class="kb-button" data-variant="secondary">Try a character change</button>
+    <div id="edit" hidden>
+      <fieldset class="kb-fieldset">
+        <legend>Courier · Synthetic pose</legend>
+        <label><input type="checkbox" id="lean">Lean forward</label>
+        <label><input type="checkbox" id="width">Wider silhouette</label>
+        <button id="reset" class="kb-button" data-variant="secondary">Reset changes</button>
+      </fieldset>
+    </div>
     <div class="controls" id="time"></div>
     <p id="moment" role="status"></p>
     <div id="player">
@@ -22,9 +31,21 @@
       <div class="controls" id="actors"></div>
     </div>
     <p id="facts" class="kb-callout"></p>
+    <div id="draft" hidden>
+      <div class="controls">
+        <button id="download" class="kb-button" data-variant="primary">Save draft</button>
+        <label>Open draft<input type="file" accept=".json" id="open"></label>
+        <button class="kb-button" data-variant="secondary" id="back">Return to recording</button>
+      </div>
+      <p role="status" id="draft-status"></p>
+      <h2>Largest joint difference</h2>
+      <p id="difference"></p>
+    </div>
+    <div id="recording">
     <h2>Recording · Contact and neighbors</h2>
     <ol></ol>
     <a id="link">Reopen this sample</a>
+    </div>
   </div>
 </main>
 <script type="module" src="./view.ts"></script>

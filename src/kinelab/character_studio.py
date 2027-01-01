@@ -133,6 +133,7 @@ def inspect_draft(
     seconds: Fraction | None = None,
     step: int = 0,
     reset: bool = False,
+    include_samples: bool = False,
 ) -> dict:
     """Return a fresh snapshot. Keep the prior local file on any failure."""
     provider = pending.grant_revision
@@ -229,11 +230,18 @@ def inspect_draft(
         raise ValueError("replay_unavailable")
     if any(s.protected_by and s.gap != 0 for j in motion.joints for s in j.samples):
         raise ValueError("protected_joint_changed")
-    selection = _selection(rows, times, when)
-    return {
-        "selection": selection,
-        "text": _text(motion, frames, selection, settings, pin),
-        "draft": dict(**pin, seconds=str(when), settings=settings),
-        "frames": frames,
-        "motion": motion.model_dump(mode="json"),
-    }
+
+    def snapshot(time):
+        selection = _selection(rows, times, time)
+        return {
+            "selection": selection,
+            "text": _text(motion, frames, selection, settings, pin),
+            "draft": dict(**pin, seconds=str(time), settings=settings.copy()),
+        }
+
+    result = snapshot(when)
+    result["frames"] = frames
+    result["motion"] = motion.model_dump(mode="json")
+    if include_samples:
+        result["samples"] = [snapshot(t) for t in times]
+    return result

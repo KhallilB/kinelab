@@ -1,3 +1,4 @@
+import {editing} from './draft'
 import {scene, type Frame} from './scene'
 import '@kb.ui/css/styles.css'
 import '../../examples/kinelab.css'
@@ -34,6 +35,7 @@ async function start(){
   let angle=0, zoom=1, exchange=false, subject=-1
   let stage:ReturnType<typeof scene>|undefined
   function fallback(){
+    stage?.canvas.remove()
     stage=undefined
     get('player').hidden=true
     message.textContent='3D unavailable. Inspect the same samples below.'
@@ -46,7 +48,8 @@ async function start(){
       fallback()
       exchange=false
       subject=-1
-      draw()
+      if(editor.active()) editor.show()
+      else draw()
     })
   }catch{fallback()}
   function draw(){
@@ -73,9 +76,9 @@ async function start(){
     zoom=1
     draw()
   }
-  const previous=button('time','Previous',()=>{index--;draw()})
-  button('time','Contact · 8',()=>jump()).dataset.variant='primary'
-  const next=button('time','Next',()=>{index++;draw()})
+  const previous=button('time','Previous',()=>move(-1))
+  button('time','Contact · 8',()=>editor.active()?editor.update('4/3'):jump()).dataset.variant='primary'
+  const next=button('time','Next',()=>move(1))
   button('camera','Orbit left',()=>{angle-=Math.PI/6;draw()})
   button('camera','Orbit right',()=>{angle+=Math.PI/6;draw()})
   button('camera','Zoom',()=>{zoom=zoom===1?1.15:1;draw()})
@@ -91,9 +94,23 @@ async function start(){
     if(f.candidate.layers.back===null) item.textContent+=' · Candidate back layer unavailable'
     document.querySelector('ol')!.append(item)
   }
+  function move(direction:number){
+    if(editor.active()) return editor.step(direction)
+    index+=direction
+    draw()
+  }
+  const between=button('time','Between samples',()=>editor.update('5/4'))
+  between.hidden=true
+  const editor=editing(data.previews,previous,next,between,()=>{
+    exchange=false
+    subject=-1
+    get('player').hidden=!stage
+    draw()
+  },pose=>stage?.compare(pose))
+  get('try').onclick=()=>editor.enter(frames[index].seconds)
   get('view').hidden=false
   draw()
-  if(stage) new ResizeObserver(()=>stage?.draw(frames[index],angle,zoom,exchange,subject)).observe(stage.canvas)
+  if(stage) new ResizeObserver(()=>editor.active()?editor.show():stage?.draw(frames[index],angle,zoom,exchange,subject)).observe(stage.canvas)
 }
 
 function clear(){

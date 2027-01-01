@@ -17,3 +17,12 @@ h1 {margin-bottom:.2em}
 #view :focus-visible {scroll-margin-top:1rem}
 #view #legend {font-size:.91rem}
 #view #time {margin-bottom:0}
+#view #try {display:block;margin:0 auto}
+#difference {white-space:pre-line;font-variant-numeric:tabular-nums}
+#draft input {min-width:0;width:13rem;max-width:100%}
+#draft label {flex-wrap:wrap;max-width:100%;box-sizing:border-box}
+#edit label:has(:checked) {background:color-mix(in srgb,var(--cobalt) 10%,transparent);border-radius:.5rem}
+#edit .kb-fieldset {justify-content:center}
+#edit button {margin:0}
+#edit input {width:1.15rem;height:1.15rem}
+#draft-status {color:var(--muted);text-align:center}
