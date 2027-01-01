@@ -324,6 +324,27 @@ class ReviewConnection:
             )
         return review
 
+    def same_turn(self, turn_ref: str) -> bool:
+        """Check the turn without invoking host callbacks after a final grant read."""
+        initial = self._initial
+        return (
+            self._turn == turn_ref
+            and initial is not None
+            and initial.selection not in self._revoked
+        )
+
+    def approves_recording(self, interval_id: str, recording_id: str) -> bool:
+        binding = self._measurements
+        if not binding or not binding.support or binding.window_id != interval_id:
+            return False
+        inputs = binding.inputs
+        support = binding.support
+        return (
+            dict(support.grouping.approved).get(interval_id) == recording_id
+            and support.count(inputs["plan"], inputs["baseline"], inputs["candidate"])
+            is not None
+        )
+
     def support_id(self) -> str | None:
         binding = self._measurements
         if binding and binding.support and not self._resume:

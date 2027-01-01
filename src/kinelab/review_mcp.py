@@ -176,7 +176,8 @@ async def _serve(
     reply.input_schema["required"] = list(reply_fields)
     answer = tool(
         "answer_review",
-        "Start here for the current timing comparison. Read both values, source and count. "
+        "Start here for the current timing comparison. If unavailable, report next_step "
+        "and use only the offered follow-up. Otherwise read both values, source and count. "
         "Use turn_ref and follow_up.event_ref with inspect_neighbors to check nearby frames.",
         {},
     )

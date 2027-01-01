@@ -131,7 +131,13 @@ def test_offline_missing_inputs_withhold_evidence(tmp_path, flag):
         capture_output=True,
         check=False,
     )
-    assert result.returncode == 1 and json.loads(result.stdout) == UNAVAILABLE
+    assert result.returncode == 1
+    answer = json.loads(result.stdout)
+    assert answer["status"] == "unavailable"
+    assert answer["code"] == (
+        "artifact_changed" if flag == "--stale" else "artifact_unavailable"
+    )
+    assert set(answer) == {"status", "code", "next_step"}
     assert not list(tmp_path.iterdir())
 
 
@@ -255,3 +261,204 @@ async def test_only_bound_investigation_offers_answer(tmp_path, monkeypatch, leg
             assert (await session.call_tool("answer_review", {})).is_error
             assert not (await session.call_tool("get_review", {})).is_error
         tasks.cancel_scope.cancel()
+
+
+@sdk
+@pytest.mark.parametrize("flag", ["--missing", "--stale", "--without-frames"])
+async def test_first_refusal_offers_the_same_remedy_offline(tmp_path, flag):
+    import mcp
+
+    server = mcp.StdioServerParameters(
+        command=sys.executable, args=[SCRIPT, "--serve", flag], cwd=str(tmp_path)
+    )
+    async with mcp.stdio_client(server) as streams, mcp.ClientSession(*streams) as client:
+        await client.initialize()
+        first = await client.call_tool("answer_review", {})
+        assert first.is_error and first.structured_content == json.loads(first.content[0].text)
+        answer = first.structured_content
+        turn = answer.pop("turn_ref")
+        review = (await client.call_tool("get_review", {})).structured_content
+        assert turn == review["turn_ref"]
+        if flag == "--without-frames":
+            assert answer["code"] == "moment_unavailable"
+            assert set(answer) == {"status", "code", "next_step", "follow_up"}
+            assert answer["follow_up"] == {"tool": "inspect_check", "check_id": "arrival"}
+            result = await client.call_tool(
+                "inspect_check", {"turn_ref": turn, "check_id": "arrival"}
+            )
+            assert result.structured_content["turn_ref"] == turn
+            assert result.structured_content["row"]["delta"] == -60
+        else:
+            assert answer == {
+                "status": "unavailable",
+                "code": review["evidence"]["code"],
+                "next_step": review["evidence"]["next_step"],
+            }
+        offline = await asyncio.to_thread(
+            subprocess.run,
+            [sys.executable, SCRIPT, "--answer", flag],
+            cwd=tmp_path,
+            capture_output=True,
+            check=False,
+        )
+        assert offline.returncode == 1 and answer == json.loads(offline.stdout)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("change", ["turn", "project", "revision", "grant", "export"])
+def test_recovery_withholds_reason_if_access_or_input_changes(tmp_path, monkeypatch, change):
+    from kinelab.answer import answer_review
+    from kinelab.context import ReviewConnection
+
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    exported = launch.parent / "stop-02-export"
+    exported.unlink()
+    connection = ReviewConnection(launch, measurements=binding)
+    epoch = 0
+    pending.grant_revision = lambda: epoch
+    original = pending.question
+
+    def interrupt(current):
+        nonlocal epoch
+        value = original(current)
+        assert value["evidence"]["status"] == "missing"
+        if change == "turn":
+            connection._turn = "new"
+        elif change == "project":
+            launch.write_text(launch.read_text().replace("movement", "other"))
+        elif change == "revision":
+            epoch = 1
+        elif change == "grant":
+            pending.incomplete = replace(
+                pending.incomplete,
+                incidents=replace(pending.incomplete.incidents, can_inspect=lambda _: False),
+            )
+        else:
+            exported.write_bytes(b"changed")
+        monkeypatch.setattr(pending, "question", original)
+        return value
+
+    monkeypatch.setattr(pending, "question", interrupt)
+    assert answer_review(connection, pending) == UNAVAILABLE
+
+
+@pytest.mark.parametrize("failure", ["artifact", "frames"])
+@pytest.mark.parametrize("drift", ["recording", "turn"])
+def test_recovery_requires_the_approved_recording_and_current_turn(
+    tmp_path, monkeypatch, failure, drift
+):
+    from kinelab.answer import answer_review, missing_frames
+    from kinelab.context import ReviewConnection
+
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    if failure == "artifact":
+        (launch.parent / "stop-02-export").unlink()
+    else:
+        pending.inspection = replace(pending.inspection, load=missing_frames)
+    if drift == "recording":
+
+        def mismatch(source):
+            window = source.incidents.window.model_copy(update={"recording_id": "other"})
+            return replace(
+                source,
+                incidents=replace(source.incidents, window=window, can_inspect=lambda _: True),
+            )
+
+        pending.inspection = mismatch(pending.inspection)
+        pending.incomplete = mismatch(pending.incomplete)
+    else:
+        revisions = iter([0])
+
+        def revision():
+            if next(revisions, None) is None:
+                connection._turn = "new"
+            return 0
+
+        pending.grant_revision = revision
+    assert answer_review(connection, pending) == UNAVAILABLE
+
+
+@pytest.mark.parametrize("case", ["ready", "artifact", "stale", "frames"])
+@pytest.mark.parametrize("change", [None, "project", "permission"])
+def test_final_revision_read_closes_the_answer_snapshot(tmp_path, monkeypatch, case, change):
+    from kinelab.answer import answer_review, missing_frames
+    from kinelab.context import ReviewConnection
+
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    connection = ReviewConnection(launch, measurements=binding)
+    if case == "artifact":
+        (launch.parent / "stop-02-export").unlink()
+    elif case == "stale":
+        (launch.parent / "stop-02-export").write_bytes(b"changed")
+    elif case == "frames":
+        pending.inspection = replace(pending.inspection, load=missing_frames)
+    reads = 0
+    epoch = 0
+    get_review = connection.get_review
+
+    observed = []
+
+    def revision():
+        nonlocal reads
+        reads += 1
+        if reads == 2 and change:
+            old, new = (
+                ("movement", "other")
+                if change == "project"
+                else ('permitted_reviews = ["stop"]', "permitted_reviews = []")
+            )
+            launch.write_text(launch.read_text().replace(old, new))
+            observed.append(get_review()["status"])
+        return epoch
+
+    def review():
+        nonlocal epoch
+        if reads == 2:
+            epoch += 1
+        return get_review()
+
+    pending.grant_revision = revision
+    monkeypatch.setattr(connection, "get_review", review)
+    result = answer_review(connection, pending)
+    if change:
+        assert observed == ["unavailable"]
+        assert result == UNAVAILABLE
+    else:
+        assert result != UNAVAILABLE
+    assert reads == 2 and epoch == 0
+
+
+@pytest.mark.parametrize("bad_grouping", ["unapproved", "exception"])
+def test_missing_export_needs_a_valid_group_grant(tmp_path, monkeypatch, bad_grouping):
+    from kinelab.answer import answer_review
+    from kinelab.context import ReviewConnection
+
+    monkeypatch.syspath_prepend("examples")
+    from investigate import sample
+
+    launch, binding, pending = sample(tmp_path / "session")
+    (launch.parent / "stop-02-export").unlink()
+    grouping = binding.support.grouping
+    if bad_grouping == "unapproved":
+        grouping = grouping.model_copy(
+            update={"approved": grouping.approved + grouping.approved}
+        )
+
+    def authorize():
+        if bad_grouping == "exception":
+            raise RuntimeError("private-secret")
+        return grouping
+
+    support = replace(binding.support, grouping=grouping, authorize=authorize)
+    connection = ReviewConnection(launch, measurements=replace(binding, support=support))
+    assert answer_review(connection, pending) == UNAVAILABLE
