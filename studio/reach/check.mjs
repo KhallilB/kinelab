@@ -1,16 +1,29 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright'
+import {Scene} from 'three'
+import {wire} from './wire.js'
 import {pose} from './pose.js'
 
 const html = execFileSync('.venv/bin/python', ['examples/reach_view.py'], {encoding:'utf8', maxBuffer:4e6})
 for (const notice of ['three.js authors','Khallil Bailey']) assert.ok(html.includes(notice))
 const data = JSON.parse(html.split('<script id="motion" type="application/json">')[1].split('</script>')[0])
+const figure = wire(new Scene(),0)
 for (const frame of [...data.left, ...data.right]) {
   const p = pose(frame)
   assert.equal(Object.keys(p).length, 22)
+  for (const [name,y] of Object.entries({spine:.12,chest:.26,upperChest:.44,neck:.54,head:.62})) {
+    assert.ok(p[name].distanceTo(p.hips.clone().setY(p.hips.y+y)) < 1e-8, name)
+  }
+  figure.draw(frame)
+  const [observed,inferred] = figure.group.children
+  assert.ok(inferred.material.opacity < observed.material.opacity)
+  assert.equal(observed.geometry.attributes.instanceStart.count,12*8)
   assert.deepEqual(p.hips.toArray(), frame[0])
   for (const [i, side] of ['right','left'].entries()) {
+    const collar = p.hips.clone().add({x:i ? .065 : -.065,y:.51,z:0})
+    assert.ok(p[side+'Shoulder'].distanceTo(collar)<1e-8)
+    assert.deepEqual(p[side+'Toes'].clone().sub(p[side+'Foot']).toArray().map(x=>+x.toFixed(6)),[0,-.045,.16])
     for (const [j, bone] of ['UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot'].entries()) {
       const index = (j < 3 ? 3 : 6) + i*3 + j
       assert.deepEqual(p[side+bone].toArray(), frame[index])

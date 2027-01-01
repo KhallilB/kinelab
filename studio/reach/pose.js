@@ -3,13 +3,13 @@ import {Vector3} from 'three'
 // Only the fixed upright reach has these proportions and sagittal motion.
 export function pose(frame) {
   const points = frame.map(point=>new Vector3(...point))
-  const [hips, chest, head] = points
-  const along = t=>hips.clone().lerp(chest,t)
-  const p = {hips, spine:along(.24), chest:along(.54), upperChest:along(.85),
-    neck:chest.clone().lerp(head,.12), head:chest.clone().lerp(head,.45)}
+  const hips = points[0]
+  const offset = (y,x=0)=>hips.clone().add(new Vector3(x,y,0))
+  const p = {hips, spine:offset(.12), chest:offset(.26), upperChest:offset(.44),
+    neck:offset(.54), head:offset(.62)}
   for (const [i,side] of ['right','left'].entries()) {
     const start = 3+i*3, leg = start+6
-    p[side+'Shoulder'] = chest.clone().lerp(points[start],.34)
+    p[side+'Shoulder'] = offset(.51,side==='left' ? .065 : -.065)
     p[side+'UpperArm'] = points[start]
     p[side+'LowerArm'] = points[start+1]
     p[side+'Hand'] = points[start+2]
