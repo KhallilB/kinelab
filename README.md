@@ -1532,6 +1532,41 @@ point leaves its gap and affected travel unknown. Missing required points
 or incompatible clocks stop comparison. These distances measure joint
 centers. They cannot establish surface contact or decide acceptability.
 
+### Compare one change at a time
+
+Ask for less or more total travel into and out of a protected pose.
+The [two-recording example](src/kinelab/test_profile_proposals.py) has two
+choices. One gives 6 cm and one gives 10 cm. Reversing the goal reverses
+the order. Neither score tells you whether contact looks right.
+
+The host supplies a verified original, current parent, settings, plan,
+permission revision and local evaluator in `ProposalContext`. Apply the
+profile’s active settings at each source tick. Keep the host request
+separate from the reply.
+
+```python
+from kinelab.profile_proposals import propose, request_proposals, verify_reply
+
+request = request_proposals(host, "try-1", "less_travel")
+reply = propose(host, request)
+checked = verify_reply(host, request, reply.model_dump(mode="json"))
+for choice in checked.candidates:
+    print(choice.control, choice.value, choice.reason)
+```
+
+Each alternative changes one control to a different allowed endpoint.
+Equal totals sort by control name, then value. The default limit is eight
+choices and 64 recording evaluations per search. Verification repeats the
+search. Missing sides withhold the entire ranking. A stale request needs
+a fresh parent and approval.
+
+Only after review, the host can call
+`save_preview(root, current, request, reply.model_dump(mode="json"))`.
+Use a trusted local store and a callback that returns the current context.
+Use a fresh request ID per project for each new question. Retrying an
+accepted reply returns its reference without evaluating it again.
+A preview never changes the selected character or records a decision.
+
 ### Follow one character across recordings
 
 The courier moves from the first slot to the third. The draft hand moves
@@ -1855,6 +1890,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Find a violation | [Keyboard example](#find-the-first-violation) | MCP `review_incident` or `examples/review_incidents.py --json` | Only the reviewer can seek | `stale` — restore the approved evidence and reopen |
 | Inspect a change | [Local comparison](#inspect-the-first-measurement-change) | `python examples/decision.py complete --json` | Choose preferred directions | `missing_measurement` — restore both measurements |
 | Compare paired losses | [Synthetic example](#check-for-a-loss-across-recordings) | `check_regression` | Declare independent groups and limits | `analysis_unavailable` — install the analysis extra |
+| Compare one setting | [Bounded alternatives](#compare-one-change-at-a-time) | Python `request_proposals` and `propose` | Approve the host request and any saved preview | `stale_request` — recheck the parent and request fresh options |
 | Follow a character | [Two recordings](#follow-one-character-across-recordings) | Python `compare_character` | Approve the original and all required recordings | `unknown_transition` — check the measurements and request a current citation |
 | Measure changes around a pose | [Protected poses](#check-the-movement-around-a-protected-pose) | Python `compare_motion` | Approve the plan and both mappings | `incompatible_profiles` — check the profiles and frame before comparing |
 | Preview a motion profile | [Profile mapping](#preview-a-motion-profile) | Python `preview_profile` | Pin the mapping, observation and trace | `profile_changed` — check the approved revision |
