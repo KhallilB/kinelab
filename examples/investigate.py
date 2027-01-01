@@ -14,12 +14,12 @@ from inspect_neighbors import demo
 from review_support import sample as grouped
 from share_decision import facts
 
+from kinelab.answer import AnswerInvestigation, answer_review
 from kinelab.authority import AuthorityResult
 from kinelab.context import ReviewConnection
 from kinelab.decision_record import DecisionHistory, text
 from kinelab.inspection_pack import contact_sheet, inspect_neighbors
 from kinelab.review_mcp import _serve, serve
-from kinelab.review_return import Investigation
 
 
 def sample(root):
@@ -28,8 +28,12 @@ def sample(root):
     inputs["measures"] = tuple(
         m.model_copy(update={"minutes": False}) for m in inputs["measures"]
     )
-    pending = Investigation(
-        demo(launch, timing=True), demo(launch, timing=True, gap=True), selection=9
+    # The synthetic source packs and grant callbacks stay fixed for this session.
+    pending = AnswerInvestigation(
+        demo(launch, timing=True),
+        demo(launch, timing=True, gap=True),
+        selection=9,
+        grant_revision=lambda: 0,
     )
     return launch, binding, pending
 
@@ -199,6 +203,13 @@ def run(args, root):
         asyncio.run(serve(launch, measurements=binding, pending=pending))
         return
     connection = ReviewConnection(launch, measurements=binding)
+    if args.answer:
+        answer = answer_review(connection, pending)
+        answer.pop("turn_ref", None)
+        print(json.dumps(answer))
+        if answer["status"] != "ready":
+            raise SystemExit(1)
+        return
     data = preview(connection, pending)
     offer = data["cite_moment"]
     if args.sheet:
@@ -242,6 +253,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--serve", action="store_true")
     mode.add_argument("--json", action="store_true")
+    mode.add_argument("--answer", action="store_true")
     mode.add_argument("--return", dest="restore", action="store_true")
     mode.add_argument("--sheet", type=Path)
     mode.add_argument("--save", choices=("inconclusive", "reject"))
