@@ -1,4 +1,4 @@
-"""Inspect the synthetic contact in a temporary chat or a local recording."""
+"""Inspect the synthetic contact in a temporary chat or a local contact sheet."""
 
 import argparse
 import asyncio
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from kinelab.context import ReviewConnection
 from kinelab.event_list import Diagnostic, DisplayedSample, EventList, ObservedAction, WindowRef
-from kinelab.inspection_pack import Comparison, Estimate, Inspection, Track
+from kinelab.inspection_pack import Comparison, Estimate, Inspection, Track, contact_sheet
 from kinelab.layer_coverage import LayerClock
 from kinelab.observed_motion import Action, CoordinateFrame, Timebase
 from kinelab.recording import ActorPose, PoseSample, RecordingEvidence, export_recording
@@ -99,6 +99,7 @@ def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--serve", action="store_true")
+    modes.add_argument("--sheet", type=Path)
     modes.add_argument("--record", type=Path)
     parser.add_argument("--gap", action="store_true")
     args = parser.parse_args()
@@ -122,6 +123,10 @@ def main():
             )
             print("Saved the candidate recording. Seek to sample 8.")
             return
+        html = contact_sheet(connection, source, turn_ref=turn, event_ref=row["event_ref"])
+        with args.sheet.open("x", encoding="utf-8") as output:
+            output.write(html)
+        print("Saved the contact sheet and text index. Open the HTML file offline.")
     except (ValueError, OSError):
         parser.exit(
             1, "Could not finish. Check access, installed extras and a new output path.\n"

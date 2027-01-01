@@ -28,8 +28,8 @@ def review():
     return _review()
 
 
-def test_chat_preserves_source_times_and_lateral_offset(review):
-    from kinelab.inspection_pack import inspect_neighbors
+def test_chat_and_sheet_keep_source_times_and_lateral_offset(review):
+    from kinelab.inspection_pack import contact_sheet, inspect_neighbors
 
     connection, source, args = review
     result = inspect_neighbors(connection, source, **args)
@@ -46,6 +46,13 @@ def test_chat_preserves_source_times_and_lateral_offset(review):
     assert event["candidate"]["layers"] == {"front": 1, "back": 2}
     assert after["candidate"]["layers"]["back"] is None
     assert event["estimate"] is None and event["uncertainty"] is None
+    sheet = contact_sheet(connection, source, **args)
+    assert "4/3 s" in sheet and "back gap" in sheet and "4.0, 1.0, 0.0" in sheet
+    assert sheet.count('viewBox="0 0 8 4"') == 6
+    for sample in (7, 8, 9):
+        assert f"<summary>Check estimate at sample {sample}</summary>" in sheet
+    detail = sheet.split("Check estimate at sample 8")[1].split("</details>")[0]
+    assert "Estimate unknown" in detail and "Planned frames" in detail
 
 
 def test_review_after_access_change_is_empty(review):
@@ -89,6 +96,7 @@ def test_temporary_chat_reuses_event_then_loses_access(tmp_path):
 
 
 def test_missing_displayed_frame_cannot_be_inferred_from_clocks(tmp_path):
+    import subprocess
 
     from kinelab.inspection_pack import inspect_neighbors
 
@@ -97,6 +105,15 @@ def test_missing_displayed_frame_cannot_be_inferred_from_clocks(tmp_path):
     after = result["frames"][2]
     assert after["sample"] == 9
     assert after["source_tick"] is after["seconds"] is after["candidate"] is None
+
+    path = tmp_path / "sheet.html"
+    command = [sys.executable, SCRIPT, "--sheet", path]
+    subprocess.run([*command, "--gap"], check=True, timeout=15)
+    original = path.read_text()
+    assert "sample 9" in original and "Source gap" in original
+    refused = subprocess.run(command, check=False, capture_output=True, text=True, timeout=15)
+    assert refused.returncode and str(path) not in refused.stderr
+    assert path.read_text() == original
 
 
 def test_revocation_while_loading_discards_measurements(review):
@@ -117,14 +134,34 @@ def test_revocation_while_loading_discards_measurements(review):
     assert result["status"] == "denied" and set(result) == {"status", "next_step"}
 
 
+def test_shared_camera_does_not_hide_the_offset(review):
+    import re
+
+    from kinelab.inspection_pack import contact_sheet
+
+    connection, source, args = review
+    html = contact_sheet(connection, source, **args)
+    assert re.findall(r'<circle cx="([^"]+)"', html.split("</h1>")[-1]) == [
+        "2.0",
+        "3.0",
+        "3.0",
+        "4.0",
+        "4.0",
+        "5.0",
+    ]
+    assert len(set(re.findall(r'<g transform="([^"]+)"', html))) == 1
+
+
 def test_host_estimate_is_separate_from_source_and_unknown_at_contact(review):
-    from kinelab.inspection_pack import inspect_neighbors
+    from kinelab.inspection_pack import contact_sheet, inspect_neighbors
 
     connection, source, args = review
     frames = inspect_neighbors(connection, source, **args)["frames"]
     assert frames[0]["estimate"] == [3.25, 1.0, 0.0]
     assert frames[0]["uncertainty"] == 0.25
     assert frames[2]["estimate"] == [4.75, 1.0, 0.0]
+    html = contact_sheet(connection, source, **args)
+    assert "3.25, 1.0, 0.0" in html and "0.25 m" in html and "Estimate unknown" in html
 
 
 def test_clock_offset_is_not_silently_applied_to_observations(review):
@@ -141,7 +178,7 @@ def test_clock_offset_is_not_silently_applied_to_observations(review):
 
 
 def test_candidate_gap_keeps_measured_baseline_and_hides_estimate(review):
-    from kinelab.inspection_pack import inspect_neighbors
+    from kinelab.inspection_pack import contact_sheet, inspect_neighbors
 
     connection, source, args = _review(gap=True)
     complete = review[1].load(source.incidents.window)
@@ -153,6 +190,8 @@ def test_candidate_gap_keeps_measured_baseline_and_hides_estimate(review):
     assert after["candidate"] is after["estimate"] is after["uncertainty"] is None
     assert after["baseline"]["object"] == [4, 1, 0]
     assert after["baseline"]["layers"] == {"front": 1, "back": 3}
+    sheet = contact_sheet(connection, source, **args)
+    assert "back 3" in sheet and sheet.count("Source gap") == 1
 
 
 @pytest.mark.parametrize("tick", [9, 10])

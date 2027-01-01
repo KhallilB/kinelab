@@ -105,8 +105,22 @@ the same turn and event references. The candidate moves from 3 to 4 to
 a 5 N maximum. The object is one metre farther right than the baseline.
 There is no estimate at contact.
 
-To inspect the candidate alone, seek to sample 8 in Rerun after running
-`uv run --locked --extra recording python examples/inspect_neighbors.py --record candidate.rrd`.
+For a visual check, save the same evidence to a new local file.
+Open it from the checkout to use the [optional styles](#inspect-the-first-measurement-change).
+
+```sh
+uv run --locked python examples/inspect_neighbors.py --sheet contact.html
+```
+
+Press Tab twice and Enter to check the estimate at sample 8. Compare the
+two layer indices with their planned frames. The candidate lacks a back
+observation at sample 9. Add `--gap` and choose a new filename to see a
+missing sample. A saved page remains readable after access changes.
+Keep it in an approved location.
+
+For the candidate alone, use `--record candidate.rrd` instead of
+`--sheet contact.html` with the recording extra. Seek to displayed
+sample 8 in Rerun. The text and chat checks work without the viewer.
 
 ### Follow a number back to both runs
 
@@ -1120,7 +1134,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
-| Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
+| Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
