@@ -1447,6 +1447,41 @@ a closed study and a display-safe interval. It must advance one revision
 atomically on every grant, consent or evidence change, including renewed
 access. Return `None` during an update.
 
+### Restore an open panel in isolation
+
+Use the study extra and run this synthetic drill from the checkout.
+
+```sh
+uv run --locked --extra study pytest -q src/kinelab/test_recovery_drill.py
+```
+
+A second choice arrives during backup. The restored panel offers that trial
+again. The live panel already has the answer and offers the next trial.
+The test checks both assignments and counts.
+
+For a dedicated open panel, use private, stable directories and a current
+permission revision. Advance it on every grant or withdrawal change,
+including renewals. Return `None` while the status is unknown. Keep this
+authority available even if the study database is lost.
+
+```python
+from kinelab.recovery_drill import backup_study, restore_study
+
+pin = backup_study(trial, stimulus, backup_dir, revision=revision)
+copy = restore_study(trial, backup_dir, pin, new_dir, revision=revision)
+```
+
+Keep the trusted pin apart from the backup. Both contain responses and
+need the same access and retention limits. Reserve new directories for
+each attempt. If either call fails, leave the working study alone.
+Treat any partial output as private and unusable.
+
+Before opening sessions, stop writes and compare `pin.answers` with the
+last confirmed rows in study, rater and trial order. Reconcile later and
+unacknowledged saves and recheck withdrawals. If you cannot account for
+a response, keep the copy isolated. Closed exports and shared databases
+are outside this drill. There is no automatic switchover.
+
 ### Withdraw from a panel
 
 Ask the study owner for a private preview. It lists the purpose, retention
@@ -2110,6 +2145,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare two reaches | [Browser practice](#compare-two-reaches-by-eye) | Local demo with WebGL 2 | Judge the motion yourself | **Check progress** before retrying an uncertain save |
 | Recognize a movement | [Local practice](#recognize-a-movement-in-a-blind-trial) | Participant only | Choose or abstain yourself | `roster_mismatch` — restore the approved example and rebuild |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
+| Restore a study | [Synthetic drill](#restore-an-open-panel-in-isolation) | Python `backup_study` and `restore_study` | Reconcile later writes and withdrawals | `recovery_unavailable` — check the backup and retry in a fresh directory |
 | Withdraw from a panel | [Study host](#withdraw-from-a-panel) | `Withdrawal` in Python | Participant confirms the notice | `withdrawal_unavailable` — verify both grants and the restored panel |
 | Check control responses | [Study host](#check-the-control-trial-first) | `ControlTrial` in Python | Approve the protocol and passing outcome | `control_not_approved` — recheck the recorded controls |
 | Ask about a closed panel | [Analyst example](#ask-about-a-closed-study-in-chat) | MCP `study_analysis` or offline JSON | Approve the study and interval | `study_unavailable` — check analyst access and reconnect |
