@@ -9,6 +9,7 @@ from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from compare_layers import examples as layer_examples
 from inspect_neighbors import demo
 from review_support import sample as grouped
 from share_decision import facts
@@ -17,8 +18,7 @@ from kinelab.authority import AuthorityResult
 from kinelab.context import ReviewConnection
 from kinelab.decision_record import DecisionHistory, text
 from kinelab.inspection_pack import contact_sheet, inspect_neighbors
-from kinelab.review_mcp import serve
-from kinelab.review_queue import review_incident
+from kinelab.review_mcp import _serve, serve
 from kinelab.review_return import Investigation
 
 
@@ -35,7 +35,7 @@ def sample(root):
 
 
 def preview(connection, pending):
-    review = connection.get_review()
+    review = pending.question(connection)
     if review["status"] != "ready":
         raise ValueError
     turn = review.pop("turn_ref")
@@ -43,9 +43,7 @@ def preview(connection, pending):
     if offer["status"] != "ready":
         raise ValueError
     data = {"destination": "Connected local MCP client", "review": review, "cite_moment": offer}
-    data["review_incident"] = review_incident(
-        connection, pending.inspection.incidents, turn_ref=turn, direction="first"
-    )
+    data["review_incident"] = pending.incident(connection, turn_ref=turn, direction="first")
     for name, method, check in (
         ("coverage", connection.inspect_check, "coverage"),
         ("inspect_check", connection.inspect_check, "arrival"),
@@ -74,7 +72,10 @@ def summary(data):
     source, peak = offer["original"], offer["peak"]
     support = data["inspect_support"]
     row = data["inspect_check"]["row"]
+    clocks = data["inspect_neighbors"]["fps"]
     return [
+        data["review"]["question"],
+        "Layer clocks · " + " · ".join(f"{name} {fps} fps" for name, fps in clocks.items()),
         f"{window['project']} · {window['interval_id']} · {window['recording_id']} · {window['revision']} · frame {source['sample']} at {source['seconds']} s",
         f"Arrival · baseline {source['baseline']:g} {source['unit']} · candidate {source['candidate']:g} {source['unit']} · {row['preferred']} preferred.",
         f"{support['paired_windows']} paired windows from {support['independent_recordings']} independent recordings.",
@@ -110,10 +111,90 @@ def sheet(connection, pending, data, path):
         out.write(page)
 
 
+class LoopReview(ReviewConnection):
+    """This synthetic host approves only a fixed pair of layer clocks."""
+
+    def inspection_ids(self):
+        return ["layer-timing"]
+
+    def can_inspect(self):
+        return self.get_review()["status"] == "ready"
+
+    def inspect_check(self, *, turn_ref, check_id):
+        review = self.get_review()
+        denied = {"status": "unavailable"}
+        if (
+            review["status"] != "ready"
+            or turn_ref != review["turn_ref"]
+            or check_id != "layer-timing"
+        ):
+            return denied
+        cases = layer_examples()
+        if self.get_review() != review:
+            return denied
+        return {
+            "status": "ready",
+            "turn_ref": turn_ref,
+            "check_id": check_id,
+            "project": review["project"],
+            "revision": review["evidence_revision"],
+            "capture_hz": 6,
+            "fps": {"front": 3, "back": 2},
+            "limitation": (
+                "Only the first mismatch is shown. A later front-layer reset remains possible. "
+                "The short export lacks ticks. No comparison is available there."
+            ),
+            **{name: case.model_dump(mode="json") for name, case in cases.items()},
+        }
+
+
+def loop(root):
+    root.mkdir()
+    (root / "registry.toml").write_text(
+        'schema = "projects-v1"\n[projects.layers]\nroot = "."\npolicy_version = "demo-v1"\ncapabilities = ["coverage"]\n'
+    )
+    launch = root / "launch.toml"
+    launch.write_text("""schema = "review-launch-v1"
+registry = "registry.toml"
+project = "layers"
+policy_version = "demo-v1"
+selection = "wrap"
+permitted_reviews = ["wrap"]
+providers = ["coverage"]
+[[reviews]]
+id = "wrap"
+label = "Which layer resets early?"
+capability = "coverage"
+latest = "loop-v1"
+[[reviews.evidence]]
+revision = "loop-v1"
+sample = 6
+unit = "tick"
+completeness = "complete"
+measurements = []
+checks = ["layer-timing"]
+""")
+    return LoopReview(launch)
+
+
 def run(args, root):
+    if args.loop:
+        connection = loop(root)
+        if args.serve:
+            asyncio.run(_serve(connection))
+        else:
+            review = connection.get_review()
+            check = connection.inspect_check(
+                turn_ref=review.pop("turn_ref"), check_id="layer-timing"
+            )
+            check.pop("turn_ref")
+            print(json.dumps({"review": review, "inspect_check": check}))
+        return
     launch, binding, pending = sample(root)
     if args.stale:
         (root / "stop-02-export").write_bytes(b"changed")
+    if args.missing:
+        (root / "stop-02-export").unlink()
     if args.serve:
         asyncio.run(serve(launch, measurements=binding, pending=pending))
         return
@@ -151,7 +232,7 @@ def run(args, root):
     else:
         if args.restore and pending.choose(connection, offer, accept=True)["status"] != "ready":
             raise ValueError
-        print(data["destination"], data["review"]["question"])
+        print(data["destination"])
         print(*summary(data), sep="\n")
         print(f"Current frame {pending.selection}. Only the reviewer can return with --return.")
 
@@ -166,8 +247,13 @@ if __name__ == "__main__":
     mode.add_argument("--save", choices=("inconclusive", "reject"))
     mode.add_argument("--reopen")
     parser.add_argument("--reason", choices=["Review is incomplete."])
-    parser.add_argument("--stale", action="store_true")
+    case = parser.add_mutually_exclusive_group()
+    case.add_argument("--stale", action="store_true")
+    case.add_argument("--missing", action="store_true")
+    case.add_argument("--loop", action="store_true")
     args = parser.parse_args()
+    if args.loop and not (args.serve or args.json):
+        parser.error("Use --loop with --serve or --json.")
     if bool(args.save) != bool(args.reason):
         parser.error("Use --save with --reason 'Review is incomplete.'")
     logging.disable(logging.CRITICAL)

@@ -57,8 +57,16 @@ The sample time is 4/3 s. The complete candidate peaks at 210 s on sample 9.
 The shorter export omits that sample. Three paired windows come from two
 independent recordings. These readings alone cannot tell you the cause.
 
-Use `--stale --serve` to try a changed input. Restore the original example
-by restarting without `--stale`. Get a new turn before asking again.
+Ask “Is the evidence still current?” The question can be ready while the
+files have changed. Check `evidence.status` before quoting a result.
+Verification here covers the comparison files and declared intervals.
+Each measurement needs its own check.
+
+Try `--stale --serve` for a changed file or `--missing --serve` for a
+missing one. Restart without that flag to restore the original example.
+Use a new turn. To ask about a different project in the same chat,
+[try the two-clock loop](examples/trial-client.md#continue-after-checking-the-replay)
+in a fresh connection. Your chat host must support changing connections.
 
 To check the answer without chat, run these commands from the checkout.
 
@@ -1284,6 +1292,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP or `examples/investigate.py` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |

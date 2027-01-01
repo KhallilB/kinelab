@@ -1,5 +1,58 @@
 # Try one temporary review connection
 
+## Continue after checking the replay
+
+Preview the synthetic stop locally before you connect a client. The preview
+shows the destination, question and evidence. It sends nothing.
+
+```sh
+uv run --locked --extra mcp python examples/investigate.py --json
+uv run --locked --extra mcp python examples/investigate.py --sheet moment.html
+```
+
+Use a tools-only chat that waits for you to send. Disable clipboard and file access.
+
+```sh
+uv run --locked --extra mcp python examples/investigate.py --serve
+```
+
+1. Ask “What changed at the stop?” Start with `get_review`. Its status
+   describes the question. Check `evidence.status` for the files and interval
+   coverage. If verified, use `inspect_check` for `arrival` and `cite_moment`.
+2. Ask “What happened on either side?” Use `review_incident` and
+   `inspect_neighbors`. Compare the recorded layers with the planned ones.
+   A missing reading stays unknown. Open your local sheet, tab to the step
+   link and press Enter. Follow the return link to frame 8.
+3. Switch back to the same chat. Ask “How many recordings support that?”
+   Use `inspect_support` with the same turn and check. Three paired windows
+   come from two recordings. The chat host owns focus and drafts.
+   Following a local link makes no model request.
+
+Try `--stale --serve` or `--missing --serve` in a fresh connection. The
+question remains available. Stop on changed, missing or unavailable evidence.
+Restore the original export by restarting this example without the extra
+flag. Retry an interrupted read after rechecking the selection. Leave the
+current frame alone if the recording, revision or sample differs.
+
+To switch projects, close the recording connection. Preview with
+`--loop --json`. Use `--loop --serve` in a new connection in the same chat
+if your host supports it. Discard earlier replies and references. Use
+`get_review` and `inspect_check` with the new turn and `layer-timing`.
+The back layer resets early at tick 6. The short export cannot confirm it.
+
+Save locally and replace `REF` with the reference. You can close the chat first.
+
+```sh
+uv run --locked --extra mcp python examples/investigate.py --save inconclusive --reason 'Review is incomplete.'
+uv run --locked --extra mcp python examples/investigate.py --reopen REF
+```
+
+Keep the reference and its directory together. The directory is named
+after the first 64 characters of the reference in your working directory.
+The JSON decision remains until you remove it. Copy that directory for a
+local backup. Reopening checks the original evidence and reconstructs the
+question and clocks. The decision excludes the transcript and advice.
+
 ## Ask three questions in one chat
 
 From the repository root, give a fresh MCP client this temporary stdio command.
