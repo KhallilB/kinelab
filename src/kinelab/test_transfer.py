@@ -139,12 +139,7 @@ def _verify(registry, project, digest, exit_code):
     )
 
 
-@pytest.mark.parametrize(
-    "value, unit, fields",
-    [("8", "N", []), ("9", "N", ["value"]), ("8", "n", ["unit"])],
-)
-def test_robot_handoff_claim_matches_saved_result(transfer, value, unit, fields):
-    _, robot, _, _, robot_pin = transfer
+def _handoff_report(value="8", unit="N"):
     claim = Claim(
         target="table.1",
         window="stop",
@@ -154,15 +149,31 @@ def test_robot_handoff_claim_matches_saved_result(transfer, value, unit, fields)
         cohort="demo",
         places=0,
     )
-    report = ClaimManifest(receipt="receipt.json", output_id="result.csv", claims=(claim,))
+    return ClaimManifest(receipt="receipt.json", output_id="result.csv", claims=(claim,))
+
+
+@pytest.mark.parametrize(
+    "value, unit, fields",
+    [("8", "N", []), ("9", "N", ["value"]), ("8", "n", ["unit"])],
+)
+def test_robot_handoff_claim_matches_saved_result(transfer, value, unit, fields):
+    _, robot, _, _, robot_pin = transfer
+    report = _handoff_report(value, unit)
     result = check_claims(report, robot, approved_project="robot", receipt_sha256=robot_pin)
     assert result.code == ("claim_mismatch" if fields else "claims_verified")
     assert [issue.field for issue in result.mismatches] == fields
-    if not fields:
-        swapped = check_claims(
-            report, robot, approved_project="robot", receipt_sha256=MOVEMENT_PIN
-        )
-        assert swapped.code == "receipt_digest_mismatch"
+
+
+def test_robot_handoff_claim_requires_its_original_evidence(transfer):
+    _, robot, _, _, robot_pin = transfer
+    report = _handoff_report()
+    swapped = check_claims(report, robot, approved_project="robot", receipt_sha256=MOVEMENT_PIN)
+    assert swapped.code == "receipt_digest_mismatch"
+
+    output = robot / "result.csv"
+    output.write_bytes(output.read_bytes().replace(b"_N", b"_n"))
+    edited = check_claims(report, robot, approved_project="robot", receipt_sha256=robot_pin)
+    assert (edited.status, edited.code) == ("blocked", "stale_input")
 
 
 def test_both_project_roots_verify_colliding_run_ids_and_match_coverage(transfer):
