@@ -29,9 +29,32 @@ def demo(root, static):
     for answer in assigned.answers_for(rater):
         pairs[answer.token] = (plan.examples.index(answer.example) + 1, answer.candidate_side)
 
+    @app.post("/stimulus")
+    async def stimulus(request: Request):
+        try:
+            data = json.loads(await request.body(), object_pairs_hook=_reject_duplicate_fields)
+        except (ValueError, RecursionError):
+            raise HTTPException(422) from None
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"token"}
+            or not isinstance(data["token"], str)
+        ):
+            raise HTTPException(422)
+        if data["token"] not in pairs:
+            raise HTTPException(403)
+        return make_pair(*pairs[data["token"]])
+
+    local_only(app, static, 8000, bearer)
+    return app
+
+
+def local_only(app, static, port, bearer=None):
+    files = StaticFiles(directory=static, html=True)
+
     @app.middleware("http")
     async def local_browser(request: Request, call_next):
-        host = "127.0.0.1:8000"
+        host = f"127.0.0.1:{port}"
         if (
             not request.client
             or request.client.host != "127.0.0.1"
@@ -52,27 +75,11 @@ def demo(root, static):
             return response
         if request.method != "POST" or request.headers.getlist("origin") != [f"http://{host}"]:
             return JSONResponse({}, status_code=403)
-        request.scope["headers"].append((b"authorization", bearer))
-        return await call_next(request)
-
-    @app.post("/stimulus")
-    async def stimulus(request: Request):
-        try:
-            data = json.loads(await request.body(), object_pairs_hook=_reject_duplicate_fields)
-        except (ValueError, RecursionError):
-            raise HTTPException(422) from None
-        if (
-            not isinstance(data, dict)
-            or set(data) != {"token"}
-            or not isinstance(data["token"], str)
-        ):
-            raise HTTPException(422)
-        if data["token"] not in pairs:
-            raise HTTPException(403)
-        return make_pair(*pairs[data["token"]])
-
-    files = StaticFiles(directory=static, html=True)
-    return app
+        if bearer:
+            request.scope["headers"].append((b"authorization", bearer))
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
 
 if __name__ == "__main__":
