@@ -89,6 +89,39 @@ or `previous`. Use `current` and the same reference to check a `metric`
 filter. Omit the filter to clear it. Check the total, gaps and measurement
 support before interpreting a count. Chat cannot move playback.
 
+### Compare the frames around contact
+
+Start a temporary tools-only stdio session from the checkout.
+
+```sh
+uv run --locked --extra mcp python examples/inspect_neighbors.py --serve
+```
+
+Ask “Where is the first failure?” and then “How far did the object move
+before and after it? Which frames have estimates?” Use `get_review`,
+`review_incident` with direction `first`, then `inspect_neighbors` with
+the same turn and event references. The candidate moves from 3 to 4 to
+5 metres along the first axis. At sample 8 the force reaches 6 N against
+a 5 N maximum. The object is one metre farther right than the baseline.
+There is no estimate at contact.
+
+For a visual check, save the same evidence to a new local file.
+Open it from the checkout to use the [optional styles](#inspect-the-first-measurement-change).
+
+```sh
+uv run --locked python examples/inspect_neighbors.py --sheet contact.html
+```
+
+Press Tab twice and Enter to check the estimate at sample 8. Compare the
+two layer indices with their planned frames. The candidate lacks a back
+observation at sample 9. Add `--gap` and choose a new filename to see a
+missing sample. A saved page remains readable after access changes.
+Keep it in an approved location.
+
+For the candidate alone, use `--record candidate.rrd` instead of
+`--sheet contact.html` with the recording extra. Seek to displayed
+sample 8 in Rerun. The text and chat checks work without the viewer.
+
 ### Follow a number back to both runs
 
 Ask “Both values fell. Did both improve?” Then ask “Where did that
@@ -718,6 +751,22 @@ Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
 
+## Reopen a blind sequence
+
+Run `uv run --locked python examples/blind_trials.py` to create and reopen
+a temporary study. You see six trials for one rater. Each trial has three
+random tokens. A new demonstration creates fresh tokens.
+
+The example simulates approval and receipt checks. In your host, authenticate
+the rater, verify both runs and pass their IDs and an independently approved
+protocol digest to `assign_trials`. Retain the private store and protocol.
+Give the client only `trials_for` that rater. Keep the seed, filenames,
+source labels and answer key on the server.
+
+The two raters see opposite sides for each source. Each sees the candidate
+on the left three times. Repeated frames count against the reuse cap and
+add no trials. This example collects no responses.
+
 ## Preview an experiment
 
 Run this example to see what a synthetic measurement would use and produce.
@@ -731,6 +780,37 @@ requests a small CPU job with one motion input and a measurement as output.
 No job starts. Discard the plan to cancel. Each new temporary project has
 its own fingerprint. A host must recheck the inputs and obtain approval
 for that exact plan before it can run anything.
+
+### Ask for one approved measurement in chat
+
+Use a tools-only client with no shell or file access to the operator's
+directory. From the checkout, create a new synthetic request.
+
+```sh
+uv run --locked --extra mcp python examples/approved_action.py sample-count --init
+```
+
+Run the same command with `--serve` in place of `--init` as a temporary
+stdio server. Ask “What will this count, what will it save and how can
+I stop it?” The client uses `get_review` then `preview_action`. Compare
+the request reference with the operator's preview. Saying yes in chat
+leaves the request unsent.
+
+The operator can approve that reference for five minutes in another
+terminal. Replace `REF` with the exact reference after checking the effect.
+
+```sh
+uv run --locked --extra mcp python examples/approved_action.py sample-count --approve REF
+```
+
+Ask the client to submit the preview once. If the reply is lost, ask
+for `action_status` using the same reference. A retry of `submit_action`
+returns the same completed count. Withholding approval prevents a launch.
+A running count may finish. Close the connection to stop the server.
+
+The example fixes the caller and counts bytes. Your host must authenticate
+the caller, protect the operator directory and supply the approval check.
+Leave these tools disabled on a read-only connection.
 
 ### Check a job after a lost reply
 
@@ -1008,6 +1088,26 @@ approved participants. Keep the original file and verify its receipt.
 Apply the quality and eligibility checks before training. An unsupported
 host stops with `isolation_unavailable`.
 
+## Resume a synthetic fit
+
+Run `uv run --locked python examples/training_resume.py`. The example
+fits a line to a growing series on the CPU. It saves the first step,
+opens that checkpoint and resumes at step two. You should see three
+losses and `"matched": true`. The final checkpoint matches the one from
+an uninterrupted run. Both temporary directories disappear on exit.
+
+For each run, give `train_step` a dedicated local POSIX directory and
+retain the last returned reference separately. Keep the directory and
+its attempt markers together. Bind the approved recipe to your trainer,
+data providers and CPU slot. The host must keep permissions and inputs
+stable during each operation. Use `inspect_checkpoint` for a read-only
+check of the saved state and its parents.
+
+A changed source, split, mask or model needs a new approved run. Keep
+the old checkpoints. If you see `attempt_unconfirmed_reconcile_required`,
+check whether the trainer ran and account for the cost before starting
+a new run. Retrying that step will stop at the saved attempt marker.
+
 ## Inspect the first measurement change
 
 Run these commands from a checkout with optional styles
@@ -1064,9 +1164,12 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Read windows | [Restricted export](#read-approved-training-windows) | Python `export_windows` | Approve one training source | `unknown_provider` — check the adapter name and version |
 | Count lines | Python on macOS | `count_lines` | Approve one preview input | `isolation_unavailable` — check the runtime |
 | Extract eligible windows | [macOS sample](#extract-eligible-windows-from-approved-exports) | Python `MiningJob.run` | Approve the training sources | `stale_policy` — recheck access and submit again |
+| Submit one count | Optional MCP | `preview_action`, `submit_action`, `action_status` | Verify caller and separate operator approval | `unsent` — check approval before submitting |
+| Resume training | Python only | `kinelab.training_run` | Bind a trainer to the recipe and retain the checkpoint reference | `recipe_changed_restart_required` — keep the checkpoint and start a new approved run |
 | Count training examples | Python only | `kinelab.pool` | Choose recording groups, quality limits and family minima | `split_conflict` — check recording and participant assignments |
 | Check a summary | [Two synthetic splits](#check-which-intervals-support-a-summary) | `open_result_bundle` in Python | Choose the approved binding | `missing_companion` — obtain the matching interval CSV |
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
+| Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
@@ -1095,6 +1198,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Preview columns | Terminal | `preview-csv` | Choose an approved source and split | `stale_input` — recover the approved file. For `missing_value`, correct the named field and renew approval |
 | Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
+| Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
 | Check a job | [Chat or terminal](#check-a-job-after-a-lost-reply) | MCP `job_status` or `examples/job_status.py DIR --json` | Host controls cancellation | `unknown_effect` — reconcile the original request |
