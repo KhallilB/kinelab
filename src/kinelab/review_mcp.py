@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .action_tools import ActionSession, ApprovedAction
 from .answer import AnswerInvestigation, answer_review
+from .character_review import CharacterReview
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
@@ -61,6 +62,7 @@ async def _serve(
     incidents: IncidentReview | None = None,
     inspection: Inspection | None = None,
     pending: PendingReturn | Investigation | None = None,
+    character: CharacterReview | None = None,
 ) -> None:
     try:
         from mcp import MCPError, stdio_server, types
@@ -186,6 +188,21 @@ async def _serve(
         "with inspect_neighbors for positions.",
         {},
     )
+    draft = tool(
+        "inspect_character",
+        "Use turn_ref alone to list samples. Distinguish the cited time from the draft "
+        "selection. A selection between samples has no measurements. Add draft_ref and one "
+        "sample to compare joint gaps with travel from the prior sample. Missing travel is unknown.",
+        {
+            "turn_ref": {"type": "string"},
+            "draft_ref": {"type": "string"},
+            "sample": {"type": "integer"},
+        },
+    )
+    draft.input_schema.update(
+        required=["turn_ref"],
+        oneOf=[{"maxProperties": 1}, {"required": ["draft_ref", "sample"]}],
+    )
     moment = tool(
         "cite_moment",
         "Cite the approved timing. The next sample and peak may differ. "
@@ -241,6 +258,8 @@ async def _serve(
                 ):
                     if offers_answer():
                         tools.append(answer)
+                        if character and character.available(connection, pending):
+                            tools.append(draft)
                     tools.append(moment)
             if (
                 isinstance(pending, PendingReturn)
@@ -286,6 +305,13 @@ async def _serve(
             result = question()
         elif params.name == answer.name and offers_answer() and not args:
             result = answer_review(connection, pending)
+        elif (
+            params.name == draft.name
+            and character
+            and offers_answer()
+            and args.keys() <= draft.input_schema["properties"].keys()
+        ):
+            result = character.read(connection, pending, **args)
         elif (
             params.name == "model_comparison"
             and model
