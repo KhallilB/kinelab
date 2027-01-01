@@ -52,6 +52,7 @@ MODULES = {
     "kinelab/metric_parity.py",
     "kinelab/mining.py",
     "kinelab/pool.py",
+    "kinelab/privacy.py",
     "kinelab/preview.py",
     "kinelab/projects.py",
     "kinelab/publication.py",
