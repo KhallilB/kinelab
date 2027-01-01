@@ -549,6 +549,32 @@ also match the plan.
 The command compares the values in three TOML files. Verify the source
 data and scoring tool before comparing scores.
 
+## Save a reason for a character choice
+
+Inspect the courier's hand across two short recordings in this separate
+synthetic example. Each tick is 1/30 s. The first recording reverses
+direction in the original and both variations. In the last recording,
+only the turn variation reverses. A distance alone cannot tell you which
+way the hand moved. Compare the three positions in centimeters.
+
+```sh
+choices=$(mktemp -d)
+.venv/bin/python examples/character_choices.py "$choices" turn
+.venv/bin/python examples/character_choices.py "$choices" turn --recording last --side exit --after empty --save Revise --note "Check the change of direction"
+.venv/bin/python examples/character_choices.py "$choices" turn --history
+```
+
+Use `--after empty` only for a new history. Otherwise inspect `--history`
+and use its last reference with `--after`. Keep, Revise and Discard
+each append a local record. None change the character or delete a version. Use `--open` with the returned
+reference instead of `--history` to check that choice and its two ticks.
+If a reply is lost, check history before saving again. If another choice
+arrived first, review it and decide whether your note still applies.
+
+Use a trusted folder. The example uses one fixed reviewer. A host must
+verify the reviewer, restrict access to the history and advance the
+permission revision whenever the inputs or permissions change.
+
 ## Compare saved runs
 
 From the repository root, try the trusted sample catalog on stable local
