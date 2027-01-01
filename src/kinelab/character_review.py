@@ -63,6 +63,9 @@ class CharacterReview:
         )
 
     def available(self, connection, pending):
+        return self.read(connection, pending, turn_ref=self._turn)["status"] == "ready"
+
+    def _authorized(self, connection, pending):
         try:
             return (
                 connection is self._connection
@@ -77,7 +80,7 @@ class CharacterReview:
             return False
 
     def _inspect(self, connection, pending, turn_ref):
-        if turn_ref != self._turn or not self.available(connection, pending):
+        if turn_ref != self._turn or not self._authorized(connection, pending):
             raise ValueError
         result = inspect_draft(
             connection,
@@ -88,7 +91,7 @@ class CharacterReview:
             saved=self._approved.decode(),
             include_samples=True,
         )
-        if not self.available(connection, pending):
+        if not self._authorized(connection, pending):
             raise ValueError
         return result
 

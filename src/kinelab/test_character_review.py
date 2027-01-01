@@ -124,3 +124,14 @@ def test_revoked_session_does_not_open_material(host):
     assert not review.available(connection, pending)
     assert review.read(connection, pending, turn_ref=turn)["status"] == "unavailable"
     assert not reads
+
+
+def test_discovery_withholds_an_incompatible_draft(host):
+    from kinelab.character_review import CharacterReview
+
+    session, approved = host
+    connection, pending, turn, *_ = session
+    other = json.dumps({**json.loads(approved), "profile_revision": "another"}).encode()
+    review = CharacterReview(*session, other, lambda: other)
+    assert not review.available(connection, pending)
+    assert review.read(connection, pending, turn_ref=turn)["status"] == "unavailable"
