@@ -21,6 +21,7 @@ MODULES = {
     "kinelab/batch.py",
     "kinelab/character_review.py",
     "kinelab/character_studio.py",
+    "kinelab/character_variations.py",
     "kinelab/citations.py",
     "kinelab/cli.py",
     "kinelab/compare_preview.py",

@@ -135,3 +135,37 @@ def test_discovery_withholds_an_incompatible_draft(host):
     review = CharacterReview(*session, other, lambda: other)
     assert not review.available(connection, pending)
     assert review.read(connection, pending, turn_ref=turn)["status"] == "unavailable"
+
+
+def test_proposal_retry_and_follow_up_reuse_a_single_search(host, monkeypatch):
+    import kinelab.character_variations as api
+    from kinelab.character_review import CharacterReview
+
+    session, approved = host
+    connection, pending, turn, *_ = session
+    review = CharacterReview(*session, approved, lambda: approved)
+    first = review.read(connection, pending, turn_ref=turn)
+    scope = {"turn_ref": turn, "draft_ref": first["draft_ref"]}
+    reader = api.Variations(review)
+
+    def ask(**args):
+        return reader.read(connection, pending, **scope, **args)
+
+    unsupported = ask(goal="promote")
+    assert unsupported["status"] == "invalid_request"
+    assert unsupported["goals"] == ["less_travel", "more_travel"]
+    assert ask(goal="less_travel", path="draft")["status"] == "invalid_request"
+    result = ask(goal="less_travel")
+    assert result["status"] == "ready" and result["evaluations"] == 2
+    ref = result["choices"][0]["proposal_ref"]
+    reverse = ask(goal="more_travel")
+    assert reverse["choices"][0]["value"] != result["choices"][0]["value"]
+    assert reverse["choices"][0]["control"] != result["choices"][0]["control"]
+    monkeypatch.setattr(api, "propose", lambda *_: pytest.fail("unexpected search"))
+    assert ask(goal="less_travel") == result
+    assert ask(proposal_ref=ref)["goal"] == "less_travel"
+    other = api.Variations(review)
+    assert other.read(connection, pending, **scope, proposal_ref=ref)["status"] == "unavailable"
+    pending.grant_revision = lambda: 1
+    assert ask(proposal_ref=ref)["status"] == "unavailable"
+    assert ask(goal="less_travel")["status"] == "unavailable"

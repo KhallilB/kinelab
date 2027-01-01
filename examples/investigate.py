@@ -19,6 +19,7 @@ from share_decision import facts
 from kinelab import summary as summary_files
 from kinelab.answer import AnswerInvestigation, answer_review, missing_frames
 from kinelab.authority import AuthorityResult
+from kinelab.character_variations import GOALS, Variations
 from kinelab.context import ReviewConnection
 from kinelab.decision_record import DecisionHistory, SharedDecision, _chosen, _digest, text
 from kinelab.inspection_pack import contact_sheet, inspect_neighbors
@@ -381,10 +382,25 @@ def run(args, root):
             print("Shared for local reading.")
             return
         decision = SharedDecision(history, reference)
-    if args.serve:
+    if args.serve or args.propose or args.replay_proposals:
+        from kinelab.receipt import _reject_duplicate_fields
+
         character = (
             approved_character(launch, connection, pending, args.draft) if args.draft else None
         )
+        if args.propose or args.replay_proposals:
+            if character is None:
+                raise ValueError
+            replay = None
+            goal = args.propose
+            if path := args.replay_proposals:
+                raw, _ = summary_files._read(path.parent, path.name, 8192)
+                replay = json.loads(raw, object_pairs_hook=_reject_duplicate_fields)
+                if not isinstance(replay, dict):
+                    raise ValueError
+                goal = replay["goal"]
+            print(Variations(character).offline(goal, replay))
+            return
         model = (
             approved_model(connection, Path(args.model[0]), args.model[1])
             if args.model
@@ -392,7 +408,12 @@ def run(args, root):
         )
         asyncio.run(
             _serve(
-                connection, pending=pending, decision=decision, character=character, model=model
+                connection,
+                pending=pending,
+                decision=decision,
+                character=character,
+                model=model,
+                variations=Variations(character) if args.variations and character else None,
             )
         )
         return
@@ -440,6 +461,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--serve", action="store_true")
     mode.add_argument("--json", action="store_true")
+    mode.add_argument("--propose", choices=GOALS)
+    mode.add_argument("--replay-proposals", type=Path)
+    parser.add_argument("--variations", action="store_true")
     mode.add_argument("--answer", action="store_true")
     mode.add_argument("--return", dest="restore", action="store_true")
     mode.add_argument("--sheet", type=Path)
@@ -459,8 +483,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.model and (not args.serve or args.loop):
         parser.error("Use --model with --serve for the stop review.")
-    if args.draft and (not args.serve or args.loop):
-        parser.error("Use --draft with --serve for the stop review.")
+    offline = args.propose or args.replay_proposals
+    if args.draft and (not (args.serve or offline) or args.loop):
+        parser.error("Use --draft with --serve or an offline comparison for the stop review.")
+    if (args.variations and not args.serve) or (
+        (args.variations or offline) and not args.draft
+    ):
+        parser.error("Approve a draft with --draft. Use --variations with --serve.")
     if args.decision is not None and (not args.serve or args.loop):
         parser.error("Use --decision with --serve for the stop review.")
     if args.loop and not (args.serve or args.json):
@@ -471,7 +500,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         try:
             run(args, Path(folder) / "session")
-        except (ValueError, OSError, KeyError):
+        except (ValueError, OSError, KeyError, RecursionError):
             if args.share:
                 parser.exit(
                     1, "Could not share. Recheck the source and save older notes again.\n"

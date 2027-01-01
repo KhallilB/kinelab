@@ -64,6 +64,11 @@ Keep them out of the chat.
   --decision "$note"
 ```
 
+You can also add `--variations` with the approved draft. Ask “Which
+change reduces travel?” Then ask “Compare the head movement with my
+draft.” [Check the alternatives offline](../README.md#ask-for-a-smaller-or-larger-movement)
+using the same draft and digest.
+
 Each flag is optional. To keep the note private, skip `--share` and
 omit `--decision` with its value. To stop sharing, run the following
 command from the same directory with the same variables.
