@@ -824,6 +824,27 @@ Supply original recording digests. Changing a label cannot create a new
 source. Repeats count against the cap. Sharing a source across groups or
 strata blocks the sample even when repeats are allowed.
 
+### Ask what the study still needs
+
+As the study owner, ask “Which recordings should we collect next?”
+Then ask “What’s missing for group 1?” Start one temporary stdio server.
+
+```sh
+uv run --locked --extra mcp python examples/study_supply.py --serve
+```
+
+Use `study_supply` with no arguments. Pass the returned `turn_ref` and
+`group` number for a follow-up. The first group has 2 of 8 study sources
+and 2 of 5 controls. Collect 6 study recordings and check the 3 missing
+controls separately. The pools overlap. Replace shared recordings in one
+pool and recheck both before assigning trials.
+
+For the same answer in the terminal, omit `--serve`. Use `--json` for
+structured counts. This synthetic example always plays the owner.
+A real host must bind the report and live owner check to one connection.
+Provide unmatched examples separately. After access returns, ask for a
+fresh overview. Raters cannot read this report. No call creates assignments.
+
 ## Reopen a blind sequence
 
 Run `uv run --locked python examples/blind_trials.py` to create and reopen
@@ -1211,6 +1232,20 @@ a new run. Retrying that step will stop at the saved attempt marker.
 
 ## Compare two saved models
 
+Try the synthetic comparison in a temporary store.
+
+```sh
+uv run --locked --extra analysis python examples/model_review.py
+uv run --locked --extra analysis python examples/model_review.py --json
+```
+
+The candidate reduces mean absolute error by about 0.896 on development
+data and increases it by 1.625 on validation data. Each split has two
+independent recordings and six noise trials. The recommendation stays
+`withheld`. Check the validation rows and the untouched signal before
+judging the average. Event checks are inapplicable in this scalar example.
+Each command trains fresh synthetic models and removes the temporary store.
+
 Use `compare_models` with a new, dedicated evaluation directory containing
 the `kept` and `candidate` checkpoint stores. Freeze both references, the
 development and validation groups, original recording digests and playback
@@ -1324,6 +1359,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Read a shared choice | [Fresh chat or terminal](#ask-why-someone-rejected-a-change) | `get_decision` | Share a reviewed decision with current evidence | Unavailable — recheck access and cited inputs |
 | Verify decision rules | Python only | `verify_decision` | Supply the current approval and receipt | `approval_mismatch` — review the changed rules |
 | Reopen blind trials | [Local example](#reopen-a-blind-sequence) | `assign_trials` in Python | Approve the protocol and both runs | `assignment_conflict` — reopen the original study |
+| Check shortages | [Owner example](#ask-what-the-study-still-needs) | MCP `study_supply` | Supply the approved design and owner access | `blocked` — collect independent recordings and recheck |
 | Save a blind rating | [Local host](#save-a-blind-rating) | `rating_app` | Make the choice yourself | `choice_conflict` — resume with the first choice saved |
 | Check study quotas | Python only | `check_balance` | Choose quotas and tolerances | `shared_source` — supply independent examples |
 | Resume a batch | [Python host](#resume-a-synthetic-batch) | `Batch.resume` | Retain approval and job states | `unconfirmed` — check the original receipt with the host |
