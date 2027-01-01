@@ -695,6 +695,36 @@ For your own project, use a registry you trust and keep the original digest
 separate from the run. A replacement receipt can include new file hashes.
 Don't use a digest supplied alongside a replacement to approve it.
 
+## Verify an older receipt
+
+On local POSIX storage, verify a `run-receipt-v1` with a trusted digest.
+You can rebuild a disposable `receipt-view-v1` in a separate directory.
+This example reopens the original after the temporary view is gone.
+
+```sh
+uv run --locked python - <<'END'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from kinelab.compatibility import RecordPin
+
+root = Path("examples/verified-run")
+pin = RecordPin(
+    project="movement", receipt="receipt.json",
+    sha256="4a7daf69225c28533b679cd5e6a52560f60c9f86ee1c3d11d52d97e98bd96864",
+)
+with TemporaryDirectory() as folder:
+    store = Path(folder)
+    pin.rebuild(root, store)
+    assert pin.verify(root, store=store) == pin.verify(root)
+print(pin.verify(root).receipt.run_id)
+END
+```
+
+Expect `stop-01`. Verification always reads the original run. If a rebuild
+stops, omit the store or select the previous one. Retry in a new directory.
+For an unknown receipt version, keep the file and use a compatible reader.
+Check `CompatibilityError.next_step` for recovery instructions.
+
 ## Rebuild a cited figure
 
 Check a synthetic figure against a shared decision and its scorecard.
@@ -1782,6 +1812,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
+| Verify an older receipt | [Local example](#verify-an-older-receipt) | Python `RecordPin.verify` | Supply a trusted digest | `view_mismatch` — omit the store and rebuild separately |
 | Rebuild a figure | [Synthetic plot](#rebuild-a-cited-figure) | Python `rebuild_figure` | Approve the plan and plotter | `figure_mismatch` — check the series and keep the original |
 | Check a table value | [Synthetic draft](#check-a-table-value) | `check_claims` in Python | Verify the source and decide whether to publish | `claim_mismatch` — compare the quoted value with the saved row |
 | Check layer clocks | [Loop example](#find-a-layer-reset) | `compare_layers` in Python | Freeze the clocks and facings | `missing_clock` — supply each layer clock |

@@ -53,12 +53,9 @@ def _edit(saved, pin, defaults, times, change, seconds, step, reset):
         if not times[0] <= when <= times[-1] or type(step) is not int or step not in (-1, 0, 1):
             raise ValueError
         if seconds is not None:
-            if (
-                not isinstance(seconds, Fraction)
-                or step
-                or not times[0] <= seconds <= times[-1]
-                or len(str(seconds)) > 64
-            ):
+            if step or not isinstance(seconds, Fraction):
+                raise ValueError
+            if not times[0] <= seconds <= times[-1] or len(str(seconds)) > 64:
                 raise ValueError
             when = seconds
         elif step:

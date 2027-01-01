@@ -41,6 +41,7 @@ MODULES = {
     "kinelab/observations.py",
     "kinelab/observed_motion.py",
     "kinelab/capability.py",
+    "kinelab/compatibility.py",
     "kinelab/figures.py",
     "kinelab/character_cohort.py",
     "kinelab/context.py",
