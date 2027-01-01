@@ -148,6 +148,18 @@ The client can call `get_decision` and `answer_review` without arguments.
 To stop sharing, run `"$python" "$example" --revoke "$ref"` in the same
 directory. This stops future reads. Earlier replies may remain in the chat.
 
+### Check the positions without a viewer
+
+From the checkout, run `.venv/bin/python examples/replay.py`. At sample
+8 the recorded ball positions are one metre apart. Pass the `selection`
+value for sample 9 as the only argument to reopen that frame in a fresh
+process. The `illustration` and `hand` fields describe an invented rig
+example. The recording supplies only runner and ball positions.
+
+For a live review, pass the current connection, approved investigation,
+turn and citation to `kinelab.replay_view.replay`. Check access on every
+open. A saved selection alone grants no access.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
@@ -1559,6 +1571,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
 | Read events | Python or plain text | `render_event_list` | Choose an approved window | `diagnostics_denied` — check the role and study stage |
