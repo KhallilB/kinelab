@@ -18,15 +18,11 @@ from kinelab.review_queue import IncidentReview, review_incident
 
 def demo(launch, *, gap=False, timing=False):
     window = WindowRef(
-        project="movement", recording_id="demo", revision="partial", interval_id="stop"
+        project="movement",
+        recording_id="recording-a" if timing else "demo",
+        revision="timing-groups-v1" if timing else "partial",
+        interval_id="stop",
     )
-    if timing:
-        window = WindowRef(
-            project="movement",
-            recording_id="recording-a",
-            revision="timing-groups-v1",
-            interval_id="stop",
-        )
     contact = ObservedAction(
         event_id="contact",
         action=Action(kind="stop", actor_id="runner"),
