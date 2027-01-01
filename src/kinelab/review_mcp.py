@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from .action_tools import ActionSession, ApprovedAction
+from .answer import AnswerInvestigation, answer_review
 from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
@@ -141,6 +142,14 @@ async def _serve(
     neighbors.input_schema["required"] = ["turn_ref", "event_ref"]
     if isinstance(pending, Investigation):
         inspection = pending.inspection
+
+    def offers_answer():
+        return (
+            isinstance(pending, AnswerInvestigation)
+            and pending.inspection is inspection
+            and callable(pending.grant_revision)
+        )
+
     if inspection:
         incidents = inspection.incidents
     check_fields = {
@@ -165,9 +174,20 @@ async def _serve(
         reply_fields,
     )
     reply.input_schema["required"] = list(reply_fields)
+    answer = tool(
+        "answer_review",
+        "Start here for the current timing comparison. If unavailable, report next_step "
+        "and use only the offered follow-up. Otherwise read both values, source and count. "
+        "At next_sample compare full_export with short_export. Missing values are unknown "
+        "only in that export. Seconds locate the frame. Use unit for the readings. "
+        "Use turn_ref with cite_moment for timing and peaks. Add follow_up.event_ref "
+        "with inspect_neighbors for positions.",
+        {},
+    )
     moment = tool(
         "cite_moment",
-        "Cite the approved event at two source times in seconds. Missing measurements are unknown. "
+        "Cite the approved timing. The next sample and peak may differ. "
+        "Missing measurements are unknown only in the affected export. "
         "Only the reviewer can choose to open a frame.",
         {"turn_ref": {"type": "string"}},
     )
@@ -217,6 +237,8 @@ async def _serve(
                     and connection.support_id()
                     and permitted(connection, pending.incomplete.incidents)
                 ):
+                    if offers_answer():
+                        tools.append(answer)
                     tools.append(moment)
             if (
                 isinstance(pending, PendingReturn)
@@ -245,6 +267,8 @@ async def _serve(
         result = {"status": "invalid_request"}
         if params.name == review.name and not args:
             result = question()
+        elif params.name == answer.name and offers_answer() and not args:
+            result = answer_review(connection, pending)
         elif params.name == "preview_repeat" and repeat and args.keys() == {"turn_ref"}:
             result = repeat.preview(connection, **args)
         elif params.name in action_tools:
@@ -271,7 +295,8 @@ async def _serve(
         ):
             result = inspect_neighbors(connection, inspection, **args)
         elif params.name == moment.name and pending and args.keys() == {"turn_ref"}:
-            result = pending.cite(connection, args["turn_ref"])
+            if not isinstance(pending, Investigation) or pending.inspection is inspection:
+                result = pending.cite(connection, args["turn_ref"])
         elif params.name == status.name and job and not args:
             result = job_status(connection, job)
         elif params.name == "inspect_support" and args.keys() == check_fields.keys():
