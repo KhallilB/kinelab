@@ -191,6 +191,30 @@ Anyone on this computer can read the static example while it is served.
 Keep it separate from rating sessions. For live data a host must check
 access again on every open.
 
+### Try a character change at the cited stop
+
+Keep the original recording. Try a different lean on a synthetic courier
+attached to the runner. The joints come from a demonstration rig. The
+recording supplies the runner and ball positions. The rig cannot show
+whether the real motion improved.
+
+```sh
+draft="$(mktemp -d)/courier.json"
+.venv/bin/python examples/character_draft.py --lean 1 --seconds 5/4 --save "$draft"
+.venv/bin/python examples/character_draft.py --open "$draft" --step 1 --width 1
+.venv/bin/python examples/character_draft.py --open "$draft" --reset
+```
+
+At 5/4 s there is no measured pose. Step to sample 8 to see why the reach
+holds posture while the silhouette can change. Compare travel on the way
+in and out. The last two commands preview changes. Use a new filename
+with `--save` to keep one.
+
+The host passes its approved citation and current review to
+`inspect_draft`. It supplies the trusted rig and evaluator and updates the
+revision when any input changes. Keep the draft local. If the recording
+or profile changes, reopen the current citation and start a new draft.
+
 ## Ask about a stop in chat
 
 Try the two calls locally from the checkout with Python 3.12 or 3.13 and uv.
@@ -1722,6 +1746,7 @@ provide comparison summaries and review questions. The sample report shows fixed
 | Check a recording | Python only | `check_quality` | Choose the required participants and limits | `blocked` — check missing, failed and incompatible readings |
 | Check a layer reset in chat | [Temporary connection](examples/trial-client.md#continue-after-checking-the-replay) | MCP `inspect_check` with `layer-timing` | Choose the project | `unavailable` — reopen the question and use its new turn |
 | Investigate a stop | [One chat](#follow-one-stop-from-chat-to-the-source) | MCP `answer_review` or `examples/investigate.py --answer` | Review the scope and choose whether to return | `artifact_changed` — restore approved inputs and reconnect |
+| Try a character change | [Local draft](#try-a-character-change-at-the-cited-stop) | Python `inspect_draft` | Choose an edit and save locally | `invalid_draft` — reopen the current citation and check the draft |
 | Reopen a cited frame | [Terminal example](#check-the-positions-without-a-viewer) or [paired view](#see-the-positions-behind-the-answer) | Python `replay` | Approve the current reviewer and moment | `replay_unavailable` — reopen the citation |
 | Compare nearby frames | [Synthetic contact](#compare-the-frames-around-contact) | `inspect_neighbors` and offline HTML | Supply an approved diagnostic window | `stale` — reopen the same event with verified sources |
 | Export a replay | Python and optional Rerun viewer | `export_recording` | Authorize diagnostics and choose a new file | `recording_extra_missing` — open the text event list |
