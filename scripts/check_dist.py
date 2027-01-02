@@ -57,6 +57,7 @@ MODULES = {
     "kinelab/mapping.py",
     "kinelab/mcp.py",
     "kinelab/observations.py",
+    "kinelab/motion_project.py",
     "kinelab/motion_reference.py",
     "kinelab/observed_motion.py",
     "kinelab/capability.py",
