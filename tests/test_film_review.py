@@ -1,3 +1,4 @@
+import json
 from fractions import Fraction
 from hashlib import sha256
 
@@ -112,3 +113,114 @@ def test_sheet_embeds_only_verified_movie_and_escapes_labels():
         film_page(
             film.model_copy(update={"prediction": sample("turn", True).prediction}), movie
         )
+
+
+def test_pause_is_shared_but_only_current_feedback_survives_restarts(tmp_path):
+    from kinelab.film_session import FilmSession
+
+    films = {"turn": sample("turn", True), "walk": sample("walk")}
+    db = tmp_path / "review.db"
+
+    def connect():
+        return FilmSession(
+            films.get,
+            tuple(films),
+            db,
+            lambda film: b"paired" if film.prediction else b"original",
+            project="demo",
+            operator="one",
+            feedback=True,
+        )
+
+    viewer, chat = connect(), connect()
+    turn = films["turn"]
+    viewer.update(turn, "one", 1, None)
+    with pytest.raises(ValueError):
+        chat.current_pause()
+    viewer.update(turn, "one", 2, 21)
+    moment = chat.current_pause()
+    assert moment["stage"] == "prediction" and moment["frame"] == 21
+    key = moment["pause_id"]
+    original = "The turn feels early.\nWatch both players."
+    with pytest.raises(ValueError):
+        chat.save_feedback(key, " ")
+    saved = chat.save_feedback(key, original)
+    assert chat.save_feedback(key, original) == saved
+    viewer.update(turn, "one", 3, None)
+    with pytest.raises(ValueError):
+        chat.save_feedback(key, "after resume")
+    with pytest.raises(ValueError):
+        viewer.update(turn, "one", 2, 21)
+    viewer.update(films["walk"], "two", 1, 18)
+    with pytest.raises(ValueError):
+        viewer.update(turn, "one", 4, 9)
+    assert chat.current_pause()["play_id"] == "walk"
+    assert connect().list_feedback("walk")["notes"] == []
+    notes = connect().list_feedback("turn")["notes"]
+    assert len(notes) == 1 and notes[0]["observation"] == original and notes[0]["frame"] == 21
+    films["turn"] = turn.model_copy(update={"evidence_revision": "e" * 64})
+    assert connect().list_feedback("turn")["notes"] == []
+    del films["walk"]
+    with pytest.raises(ValueError):
+        chat.current_pause()
+
+
+def test_live_review_only_accepts_local_current_pauses(tmp_path):
+    import hashlib
+    from contextlib import closing
+    from http.client import HTTPConnection
+    from urllib.parse import urlsplit
+
+    from kinelab.film_session import FilmSession
+
+    blob = b"movie"
+    film = sample("turn").model_copy(update={"source_sha256": hashlib.sha256(blob).hexdigest()})
+    films = {"turn": film}
+    with FilmSession(
+        films.get, ("turn",), tmp_path / "db", lambda _: blob, project="demo", operator="one"
+    ) as live:
+        url = urlsplit(live.watch_play("turn")["url"])
+
+        def call(method, path, origin="", frame=0):
+            with closing(HTTPConnection(url.hostname, url.port, timeout=5)) as client:
+                client.request(
+                    method,
+                    path,
+                    json.dumps({"viewer": "a" * 32, "sequence": 1, "frame": frame}),
+                    {"Origin": origin, "Content-Type": "application/json"},
+                )
+                res = client.getresponse()
+                return res.status, res.read()
+
+        status, html = call("GET", url.path)
+        assert status == 200 and b"Copy for chat" not in html
+        origin = "http://" + url.netloc
+        assert call("POST", url.path, "https://elsewhere.invalid")[0] == 403
+        assert call("POST", "/", origin)[0] != 200
+        for bad in [True, -1, 60, 0.5]:
+            assert call("POST", url.path, origin, bad)[0] != 200
+        assert call("POST", url.path, origin, 19)[0] == 200
+        assert live.current_pause()["frame"] == 19
+        films.clear()
+        assert call("GET", url.path)[0] != 200
+
+
+def test_studio_rejects_wrong_sources_and_incomplete_tracks():
+    from hashlib import sha256
+
+    from kinelab.film_studio import FilmStudio
+
+    film = sample("walk").model_copy(update={"source_sha256": sha256(b"video").hexdigest()})
+    tracks = [[[[0, 1, 2]] * 17] * 31 for _ in range(2)]
+    studio = FilmStudio('{"studio":true}', lambda _: b"video", lambda _: tracks)
+    assert studio.data(film, 0)["first"] is None
+    assert studio.data(film, 1)["part"] == "dmlkZW8="
+    assert "<left>" not in studio.page(film)
+    for index in (True, -1, 2):
+        with pytest.raises(ValueError):
+            studio.data(film, index)
+    with pytest.raises(ValueError):
+        studio.data(sample("walk"), 1)
+    tracks[1].pop()
+    with pytest.raises(ValueError):
+        studio.data(film, 0)

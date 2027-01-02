@@ -44,6 +44,7 @@ MODULES = {
     "kinelab/event_list.py",
     "kinelab/execution.py",
     "kinelab/feedback.py",
+    "kinelab/film_session.py",
     "kinelab/film_studio.py",
     "kinelab/film_view.py",
     "kinelab/forensics.py",
