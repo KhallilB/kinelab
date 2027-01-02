@@ -111,6 +111,7 @@ MODULES = {
     "kinelab/summary.py",
     "kinelab/tracking.py",
     "kinelab/training_run.py",
+    "kinelab/motion_training.py",
     "kinelab/workspace.py",
     "kinelab/workspace_context.py",
     "kinelab/recovery_drill.py",
