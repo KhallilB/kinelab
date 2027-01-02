@@ -6,7 +6,7 @@ from hashlib import sha256
 
 from pydantic import TypeAdapter
 
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .model_review import Cohort, Report, recommendation
 from .pairing import Identifier
 

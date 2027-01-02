@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 from stat import S_ISDIR, S_ISREG
 
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .preview import (
     ExperimentPreview,
     Plan,

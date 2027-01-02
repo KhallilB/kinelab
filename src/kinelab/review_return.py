@@ -8,7 +8,7 @@ from hashlib import sha256
 from secrets import token_urlsafe
 from threading import Lock
 
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .event_list import EventList, WindowRef
 from .inspection_pack import Inspection, _inspect
 from .review_brief import ReviewRequest

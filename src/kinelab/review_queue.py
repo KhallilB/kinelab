@@ -6,7 +6,7 @@ from hashlib import sha256
 
 from pydantic import TypeAdapter
 
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .event_list import EventList, WindowRef, _call_host, _require_access
 from .pairing import Identifier
 

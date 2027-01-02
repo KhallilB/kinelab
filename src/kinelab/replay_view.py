@@ -3,7 +3,7 @@
 from math import dist
 
 from .answer import AnswerInvestigation, answer_review
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .inspection_pack import inspect_neighbors
 from .preview import _fingerprint
 
