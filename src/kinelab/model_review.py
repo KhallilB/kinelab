@@ -1,20 +1,28 @@
 """Compare two saved predictors on one approved scalar playback collection."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
+from secrets import token_hex
 from statistics import mean
 from typing import Literal, Self
 
-from pydantic import Field, FiniteFloat, TypeAdapter, model_validator
+from pydantic import Field, FiniteFloat, TypeAdapter, computed_field, model_validator
 
+from .admission import Admission
 from .authority import AuthorityPolicy, AuthorityResult, Trace, check_authority
+from .event_list import DisplayedSample, EventList, WindowRef
+from .films.review import Film, SamplePrediction
+from .motion_training import JointPrediction, MotionStudy, StudyPlan
 from .observations import PlannedMetric
 from .pairing import Digest, Identifier
 from .preview import _call_provider, _fingerprint, _require_approval
+from .profile_motion import Pose
 from .publication import _publish
-from .regression import MetricRule, _evaluate
+from .reconstruction import MotionHost, Reconstruction
+from .regression import MetricResult, MetricRule, _evaluate
 from .training_run import Checkpoint, CheckpointRef, _Record, inspect_checkpoint
 
 type Signal = tuple[FiniteFloat, ...]
@@ -361,3 +369,256 @@ def compare_models(
         cohorts=tuple(cohorts),
         recommendation=outcome,
     )
+
+
+class JointPair(_Record):
+    baseline: JointPrediction
+    candidate: JointPrediction
+
+    @computed_field
+    @property
+    def solved(self) -> tuple[Pose, Pose]:
+        return self.playback(self.baseline), self.playback(self.candidate)
+
+    def playback(self, prediction):
+        pose = prediction.sample.pose
+        joint = prediction.plan.evidence.joint
+        positions = dict(pose.positions)
+        positions[joint] = (*positions[joint][:2], prediction.value)
+        return pose.model_copy(update={"positions": positions})
+
+
+class MotionReport(_Record):
+    samples: tuple[JointPair, ...]
+    metric: MetricResult
+
+
+@dataclass(frozen=True)
+class MotionExperiment:
+    study: MotionStudy
+    root: Path
+    plan: StudyPlan
+    baseline: CheckpointRef
+    candidate: CheckpointRef
+    hosts: tuple[MotionHost, ...]
+
+    def _cohort(self) -> tuple[Reconstruction, ...]:
+        self.study._current(self.plan)
+        train = self.plan.evidence.review.segment.start
+        cohort = tuple(b for b in self.plan.recipe.pool.catalog if b.split == "validation")
+        if (
+            not cohort
+            or len(cohort) != len(self.hosts)
+            or self.baseline.step >= self.candidate.step
+        ):
+            raise ValueError("incomplete_comparison")
+        admission = Admission(self.study.policy, self.study._identify)
+        admission.approve(tuple(b.source for b in cohort), "evaluate", "validation")
+        results = []
+        owners = {}
+        for b, host in zip(cohort, self.hosts, strict=True):
+            if any(owners.setdefault(subject, b.group) != b.group for subject in b.subjects):
+                raise ValueError("repeated_subject")
+            result = host.last
+            if result is None:
+                raise ValueError("missing_sample")
+            media = result.track.media
+            ref = media.reference
+            if (
+                ref.source_id != b.source
+                or media.source_sha256 != b.digest
+                or result.track.actor not in b.subjects
+                or (ref.project, ref.units, ref.space, ref.skeleton)
+                != (train.project, train.units, train.space, train.skeleton)
+                or self.plan.evidence.joint not in result.pose.positions
+            ):
+                raise ValueError("sample_changed")
+            results.append(result)
+        return tuple(results)
+
+    def fingerprint(self):
+        return self._key(self._cohort())
+
+    def _key(self, samples):
+        return _fingerprint(
+            [
+                "joint-z-error-v1",
+                self.plan.model_dump(),
+                self.baseline.model_dump(),
+                self.candidate.model_dump(),
+                [s.model_dump() for s in samples],
+                [h.dependencies() for h in self.hosts],
+            ]
+        )
+
+    def _check(self, key, samples):
+        if self._key(samples) != key or samples != self._cohort():
+            raise ValueError("comparison_changed")
+        _require_approval(key, self.study.approved)
+
+    def _report(self, key):
+        samples = self._cohort()
+        self._check(key, samples)
+        pairs = []
+        groups = {}
+        joint = self.plan.evidence.joint
+        catalog = {b.source: b.group for b in self.plan.recipe.pool.catalog}
+        for sample in samples:
+            old, new = (
+                self.study._predict(self.root, self.plan, pin, sample=sample)
+                for pin in (self.baseline, self.candidate)
+            )
+            pairs.append(JointPair(baseline=old, candidate=new))
+            truth = Fraction(sample.pose.positions[joint][2])
+            delta = abs(Fraction(new.value) - truth) - abs(Fraction(old.value) - truth)
+            groups.setdefault(catalog[sample.track.media.reference.source_id], []).append(delta)
+        metric = PlannedMetric(
+            metric_id="joint-z-error",
+            unit=self.plan.evidence.review.segment.start.units,
+            baseline_run_id=self.baseline.digest,
+            definition_sha256=sha256(b"absolute joint z error v1").hexdigest(),
+        )
+        rule = MetricRule(
+            metric_id=metric.metric_id,
+            direction="lower",
+            tolerance=0,
+            minimum_support=2,
+            decision="mean_loss",
+        )
+        try:
+            result = _evaluate(metric, rule, groups, 0)
+        except ImportError:
+            raise ValueError("analysis_unavailable") from None
+        except FloatingPointError:
+            raise ValueError("nonfinite_interval") from None
+        report = MotionReport(samples=tuple(pairs), metric=result)
+        self._check(key, samples)
+        return report
+
+    def save(self, key):
+        report = self._report(key)
+        return _publish(
+            self.root / key, report.model_dump_json().encode(), conflict="comparison_exists"
+        )
+
+    def reopen(self, key):
+        report = self._report(key)
+        if (self.root / key).read_bytes() != report.model_dump_json().encode():
+            raise ValueError("comparison_changed")
+        return report
+
+    def playback(self, key, film: Film, frame: int) -> tuple[Pose, Pose]:
+        current, pair = self._resolve(key, film.play_id)
+        if current != film or type(frame) is not int or frame != current.prediction.first_frame:
+            raise ValueError("playback_changed")
+        return pair.solved
+
+    def viewer(self, key, film, frame):
+        from .film_view import sample_page
+
+        poses = self.playback(key, film, frame)
+        page = sample_page(
+            film, poses, self.plan.evidence.joint, self.plan.evidence.review.segment.start.units
+        )
+        return _publish(self.root / film.viewer, page.encode(), conflict="viewer_exists")
+
+    def film(self, key, name):
+        return self._resolve(key, name)[0]
+
+    def _resolve(self, key, name):
+        report = self.reopen(key)
+        (pair,) = (
+            p
+            for p in report.samples
+            if p.candidate.sample.track.media.reference.source_id == name
+        )
+        pred = pair.candidate
+        media = pred.sample.track.media
+        ref = media.reference
+        sample = DisplayedSample(
+            displayed_sample=ref.frame, source_tick=ref.frame, seconds=media.seconds
+        )
+        events = EventList(
+            window=WindowRef(
+                project=ref.project,
+                recording_id=name,
+                revision=ref.revision,
+                interval_id=ref.sequence_id,
+            ),
+            source_timebase=ref.timebase,
+            samples=(sample,),
+        )
+        film = Film(
+            play_id=name,
+            title="Joint comparison",
+            description="One solved sample",
+            source_sha256=media.source_sha256,
+            evidence_revision=sha256(report.model_dump_json().encode()).hexdigest(),
+            frames=media.frames,
+            fps=Fraction(ref.timebase.denominator, ref.timebase.numerator),
+            events=events,
+            finding=f"Frame {ref.frame}, {self.plan.evidence.joint} z in {ref.units}. Baseline {pair.baseline.value}, candidate {pred.value}.",
+            prediction=SamplePrediction(
+                sample_only=True,
+                first_frame=ref.frame,
+                checkpoint_sha256=pred.checkpoint_sha256,
+                rollout_sha256=_fingerprint(pair.playback(pred).model_dump()),
+                run_ref=key,
+            ),
+        )
+
+        return film, pair
+
+    def _assignment(self, key):
+        report = self.reopen(key)
+        path = self.root / (key + ".order")
+        if not path.exists() and not (self.root / (key + ".vote")).exists():
+            _publish(path, token_hex(16).encode(), conflict="already_assigned")
+        token = path.read_text()
+        if len(token) != 32 or bytes.fromhex(token).hex() != token:
+            raise ValueError("invalid_assignment")
+        return report, _fingerprint([key, token]), bool(int(token, 16) % 2)
+
+    def blind(self, key):
+        report, token, left = self._assignment(key)
+        return token, tuple(p.solved[:: 1 if left else -1] for p in report.samples)
+
+    def decide(self, key, blind, side):
+        if side not in ("left", "right") or blind != self.blind(key):
+            raise ValueError("invalid_choice")
+        _, token, left = self._assignment(key)
+        if token != blind[0]:
+            raise ValueError("assignment_changed")
+        choice = "candidate" if (side == "right") == left else "baseline"
+        receipt = token_hex(32)
+        _publish(
+            self.root / (key + ".vote"),
+            (_fingerprint([token, choice]) + "." + _fingerprint([key, receipt])).encode(),
+            conflict="already_decided",
+        )
+
+        return receipt
+
+    def choice(self, key):
+        self.reopen(key)
+        if (self.root / (key + ".withdrawn")).exists():
+            return None
+        vote, _ = (self.root / (key + ".vote")).read_text().split(".")
+        _, token, _ = self._assignment(key)
+        for choice in ("baseline", "candidate"):
+            if vote == _fingerprint([token, choice]):
+                return choice
+        raise ValueError("invalid_choice")
+
+    def withdraw(self, key, receipt):
+        if (
+            type(key) is not str
+            or len(key) != 64
+            or bytes.fromhex(key).hex() != key
+            or type(receipt) is not str
+        ):
+            raise ValueError("invalid_receipt")
+        _, expected = (self.root / (key + ".vote")).read_text().split(".")
+        if expected != _fingerprint([key, receipt]):
+            raise PermissionError("invalid_receipt")
+        _publish(self.root / (key + ".withdrawn"), b"withdrawn", conflict="already_withdrawn")
