@@ -14,7 +14,7 @@ class _ObservationModel(BaseModel, extra="forbid", frozen=True, strict=True):
     pass
 
 
-class Timebase(_ObservationModel):
+class Timebase(_ObservationModel, revalidate_instances="always"):
     """Rational seconds per tick, measured from the recording's tick zero."""
 
     numerator: int = Field(gt=0)
