@@ -10,6 +10,8 @@ from pathlib import Path
 VERSION = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
 ROOT = f"kinelab-{VERSION}"
 MODULES = {
+    "kinelab/comparisons/__init__.py",
+    "kinelab/comparisons/coverage.py",
     "kinelab/studies/__init__.py",
     "kinelab/studies/actions.py",
     "kinelab/studies/supply.py",
