@@ -18,5 +18,15 @@ export function pose(frame) {
     p[side+'Foot'] = points[leg+2]
     p[side+'Toes'] = points[leg+2].clone().add(new Vector3(0,-.045,.16))
   }
+  if (points.length===17) {
+    p.neck=points[1]
+    p.head=points[2]
+    for(const [name,t] of Object.entries({spine:.22,chest:.5,upperChest:.82}))
+      p[name]=hips.clone().lerp(p.neck,t)
+    for(const [i,side] of ['right','left'].entries()){
+      p[side+'Shoulder']=p.neck.clone().lerp(p[side+'UpperArm'],.35)
+      p[side+'Toes']=points[15+i]
+    }
+  }
   return p
 }

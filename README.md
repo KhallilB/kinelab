@@ -2207,3 +2207,21 @@ provide comparison summaries and review questions.
 | Verify files | Terminal | `verify` | Supply the approved registry and original digest | `stale` — recover the original bytes. For `incomplete`, locate the missing files |
 
 [Contribute to Kinelab](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [Apache-2.0](LICENSE)
+
+### Fit one reviewed joint in Python
+
+Run `uv run --locked pytest -q tests/test_motion_pipeline.py -k reopen` for the
+synthetic journey. A trusted host supplies the live motion, library, complete
+split catalog, byte reader and separate recipe approval to `MotionStudy`.
+Use a stable subject ID across sources and group related recordings together.
+
+Call `freeze` with an approved single-frame revision and its quality window.
+Keep the JSON plan and each returned checkpoint reference outside the run
+directory. Confirm each `advance` separately. Reload the plan and pass the
+last reference to resume. If access changes, keep the prior files and review
+the source and approval again before starting a new run.
+
+`predict` returns the fitted z coordinate from x on that same frame. Retain
+the prediction JSON with its plan, model revision and checkpoint digest.
+This demonstrates reproducibility only. It does not evaluate held-out motion,
+register a replay or authorize publication.
