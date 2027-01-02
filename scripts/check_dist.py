@@ -13,6 +13,7 @@ MODULES = {
     "kinelab/comparisons/__init__.py",
     "kinelab/comparisons/context.py",
     "kinelab/comparisons/coverage.py",
+    "kinelab/comparisons/reopen.py",
     "kinelab/studies/__init__.py",
     "kinelab/studies/actions.py",
     "kinelab/studies/supply.py",

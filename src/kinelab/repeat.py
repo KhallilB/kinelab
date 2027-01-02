@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .admission import Admission, AdmissionError, Policy
 from .compare_preview import ComparisonPreview, ExportChoice, preview_comparison
-from .reopen import _Comparison
+from .comparisons.reopen import _Comparison
 
 
 def _host(provider, *args):
