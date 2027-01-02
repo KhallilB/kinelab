@@ -2,12 +2,14 @@ import json
 import sys
 from fractions import Fraction
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
+import kinelab
 from kinelab.event_list import DisplayedSample, EventList, WindowRef
+from kinelab.film_review import Film, FilmReview, Prediction, serve_films
 from kinelab.film_view import film_page
-from kinelab.films.review import Film, FilmReview, Prediction
 from kinelab.observed_motion import Timebase
 
 
@@ -99,6 +101,44 @@ def test_bad_clock_is_refused():
         Film(**{**data, "fps": Fraction(60)})
 
 
+def test_stdio_selection_and_citations():
+    mcp = pytest.importorskip("mcp")
+    import asyncio
+
+    async def trial():
+        launch = mcp.StdioServerParameters(
+            command=sys.executable,
+            env={"PYTHONPATH": str(Path(kinelab.__file__).parents[1])},
+            args=[
+                "-B",
+                "-c",
+                f"import runpy; runpy.run_path({str(Path(__file__))!r},run_name='__main__')",
+            ],
+        )
+        async with mcp.stdio_client(launch) as streams, mcp.ClientSession(*streams) as chat:
+            await chat.initialize()
+            tools = (await chat.list_tools()).tools
+            assert {t.name for t in tools} == {
+                "list_plays",
+                "open_play",
+                "inspect_play",
+                "cite_moment",
+            }
+            assert all(t.annotations.read_only_hint for t in tools)
+            reply = await chat.call_tool("open_play", {"play_id": "turn"})
+            assert reply.structured_content == json.loads(reply.content[0].text)
+            ref = reply.structured_content["review_ref"]
+            assert (
+                await chat.call_tool("cite_moment", {"review_ref": ref, "frame": 21})
+            ).structured_content["stage"] == "prediction"
+            assert (
+                await chat.call_tool("open_play", {"play_id": "walk", "path": "private"})
+            ).is_error
+            assert (await chat.call_tool("inspect_play", {"review_ref": ref})).is_error
+
+    asyncio.run(trial())
+
+
 def test_sheet_embeds_only_verified_movie_and_escapes_labels():
     import hashlib
 
@@ -114,6 +154,18 @@ def test_sheet_embeds_only_verified_movie_and_escapes_labels():
         film_page(
             film.model_copy(update={"prediction": sample("turn", True).prediction}), movie
         )
+
+
+if __name__ == "__main__":
+    import asyncio
+
+    asyncio.run(
+        serve_films(
+            {"turn": sample("turn", True), "walk": sample("walk")}.get,
+            ("turn", "walk"),
+            project="demo",
+        )
+    )
 
 
 def test_pause_is_shared_but_only_current_feedback_survives_restarts(tmp_path):
@@ -290,3 +342,245 @@ def test_terminal_restart_and_revocation(tmp_path, monkeypatch, capsys):
     assert run("cite", "turn", ref, str(note["frame"]))["sample"]["source_tick"] == 15
     registry.write_text(registry.read_text().replace('"motion","feedback"', '"coverage"'))
     assert run("notes", "turn", expected=1)["status"] == "unavailable"
+
+
+def serve_native(db):
+    import asyncio
+    import hashlib
+
+    from kinelab.film_session import FilmSession
+    from kinelab.film_studio import FilmStudio
+
+    blob = b"video"
+    film = sample("turn").model_copy(update={"source_sha256": hashlib.sha256(blob).hexdigest()})
+    films = {
+        "turn": film,
+        "walk": sample("walk").model_copy(update={"source_sha256": film.source_sha256}),
+    }
+    tracks = [[[[0, 1, 2]] * 17] * 31 for _ in range(2)]
+    studio = FilmStudio('<html>{"studio":true}</html>', lambda _: blob, lambda _: tracks)
+    with FilmSession(
+        films.get,
+        tuple(films),
+        db,
+        lambda _: blob,
+        project="demo",
+        operator="one",
+        feedback=True,
+        studio=studio,
+    ) as session:
+        asyncio.run(serve_films(films.get, session.plays, session=session, project="demo"))
+
+
+def test_native_and_fallback(tmp_path):
+    import asyncio
+
+    mcp = pytest.importorskip("mcp")
+    from mcp.server.apps import APP_MIME_TYPE, EXTENSION_ID
+
+    async def trial():
+        launch = mcp.StdioServerParameters(
+            command=sys.executable,
+            env={"PYTHONPATH": str(Path(kinelab.__file__).parents[1])},
+            args=[
+                "-B",
+                "-c",
+                f"import runpy,pathlib; runpy.run_path({__file__!r})['serve_native'](pathlib.Path({str(tmp_path / 'db')!r}))",
+            ],
+        )
+        extensions = {EXTENSION_ID: {"mimeTypes": [APP_MIME_TYPE]}}
+        async with (
+            mcp.stdio_client(launch) as streams,
+            mcp.ClientSession(*streams, extensions=extensions) as chat,
+        ):
+            await chat.initialize()
+            assert {t.name for t in (await chat.list_tools()).tools} == {
+                "list_plays",
+                "open_play",
+                "inspect_play",
+                "cite_moment",
+                "watch_play",
+                "current_pause",
+                "pause_play",
+                "save_feedback",
+                "list_feedback",
+                "studio_data",
+                "studio_pause",
+                "studio_feedback",
+            }
+            uri = (await chat.list_resources()).resources[0].uri
+            shell = (await chat.read_resource(uri)).contents[0]
+            assert shell.mime_type == APP_MIME_TYPE and "turn" not in shell.text
+            ready = (await chat.call_tool("watch_play", {"play_id": "turn"})).structured_content
+            assert "url" not in ready
+            selected = {"play_id": "turn", "review_ref": ready["review_ref"]}
+            assert (await chat.call_tool("current_pause", {})).is_error
+            media = await chat.call_tool("studio_data", {**selected, "index": 1})
+            assert media.meta["data"]["part"] == "dmlkZW8=" and not media.content
+            assert not (
+                await chat.call_tool(
+                    "studio_pause", {**selected, "viewer": "a" * 32, "sequence": 1, "frame": 15}
+                )
+            ).is_error
+            moment = (await chat.call_tool("current_pause", {})).structured_content
+            args = {"pause_id": moment["pause_id"], "observation": "Late turn"}
+            walk = (await chat.call_tool("watch_play", {"play_id": "walk"})).structured_content
+            assert (await chat.call_tool("current_pause", {})).is_error
+            assert (await chat.call_tool("save_feedback", {**args, "confirm": True})).is_error
+            assert (
+                await chat.call_tool(
+                    "studio_pause", {**selected, "viewer": "a" * 32, "sequence": 2, "frame": 17}
+                )
+            ).is_error
+            assert not (
+                await chat.call_tool(
+                    "studio_data",
+                    {"play_id": "walk", "review_ref": walk["review_ref"], "index": 0},
+                )
+            ).is_error
+            assert not (await chat.call_tool("open_play", selected)).is_error
+            assert (await chat.call_tool("current_pause", {})).structured_content == moment
+            assert (await chat.call_tool("save_feedback", args)).is_error
+            assert not (
+                await chat.call_tool("save_feedback", {**args, "confirm": True})
+            ).is_error
+            saved = await chat.call_tool("studio_feedback", selected)
+            assert (
+                not saved.content
+                and saved.meta["data"]["notes"][0]["observation"] == "Late turn"
+            )
+        async with mcp.stdio_client(launch) as streams, mcp.ClientSession(*streams) as chat:
+            await chat.initialize()
+            notes = (
+                await chat.call_tool("list_feedback", {"play_id": "turn"})
+            ).structured_content
+            frame = notes["notes"][0]["frame"]
+            replay = await chat.call_tool("watch_play", {**selected, "frame": frame})
+            assert replay.structured_content["url"].endswith("#frame=15")
+            assert (
+                await chat.call_tool(
+                    "watch_play", {**selected, "review_ref": "0" * 64, "frame": frame}
+                )
+            ).is_error
+
+    asyncio.run(trial())
+
+
+def test_revoking_only_feedback_stops_open_session(tmp_path):
+    from kinelab.film_cli import project_session
+
+    registry = tmp_path / "projects.toml"
+    registry.write_text(
+        'schema="projects-v1"\n[projects.demo]\nroot="."\npolicy_version="v1"\ncapabilities=["motion","feedback"]\noperator="one"\nplays=["turn"]\n'
+    )
+    film = sample("turn")
+    (tmp_path / "turn.json").write_text(film.model_dump_json())
+    (tmp_path / "turn.mp4").write_bytes(b"original")
+    with project_session(registry, "demo") as session:
+        moment = session.pause("turn", film.review_ref, 15)
+        registry.write_text(registry.read_text().replace(',"feedback"', ""))
+        with pytest.raises(ValueError):
+            session.save_feedback(moment["pause_id"], "Late")
+        with project_session(registry, "demo") as fresh:
+            assert fresh.film("turn") == film
+            assert not fresh.feedback
+            with pytest.raises(ValueError):
+                fresh.list_feedback("turn")
+
+
+@pytest.mark.parametrize("replacement", [None, b"replacement"])
+def test_replaced_media_cannot_receive_feedback(tmp_path, replacement):
+    from hashlib import sha256
+
+    from kinelab.film_cli import project_session
+
+    registry = tmp_path / "projects.toml"
+    registry.write_text(
+        'schema="projects-v1"\n[projects.demo]\nroot="."\npolicy_version="v1"\ncapabilities=["motion","feedback"]\noperator="one"\nplays=["turn"]\n'
+    )
+    film = sample("turn").model_copy(update={"source_sha256": sha256(b"original").hexdigest()})
+    (tmp_path / "turn.json").write_text(film.model_dump_json())
+    path = tmp_path / "turn.mp4"
+    path.write_bytes(b"original")
+    with project_session(registry, "demo") as session:
+        moment = session.pause("turn", film.review_ref, 15)
+        if replacement is None:
+            path.unlink()
+        else:
+            path.write_bytes(replacement)
+        with pytest.raises(ValueError):
+            session.save_feedback(moment["pause_id"], "Late")
+        path.write_bytes(b"original")
+        assert session.list_feedback("turn")["notes"] == []
+
+
+def test_host_switch_revokes_live_operations(tmp_path):
+    from kinelab.film_cli import FilmHost
+
+    registry = tmp_path / "projects.toml"
+    entries = ['schema="projects-v1"']
+    for project in ("basketball", "dance"):
+        root = tmp_path / project
+        root.mkdir()
+        entries.append(f"""
+[projects.{project}]
+root="{project}"
+policy_version="v1"
+operator="one"
+capabilities=["motion","feedback"]
+plays=["turn"]
+""")
+        data = sample("turn").model_dump(mode="json")
+        data["events"]["window"]["project"] = project
+        (root / "turn.json").write_text(json.dumps(data))
+        (root / "turn.mp4").write_bytes(b"original")
+    registry.write_text("\n".join(entries))
+    with pytest.raises(PermissionError):
+        FilmHost(registry, operator="two").switch("dance")
+
+    host = FilmHost(registry, operator="one")
+
+    def rejected(session, film, pause):
+        for operation in (
+            lambda: session.movie(film),
+            lambda: session.list_feedback("turn"),
+            lambda: session.save_feedback(pause, "stale"),
+            lambda: session.pause("turn", film.review_ref, 15),
+            session.current_pause,
+        ):
+            with pytest.raises((ValueError, PermissionError)):
+                operation()
+
+    with host.switch("basketball") as first:
+        film = first.film("turn")
+        pause = first.pause("turn", film.review_ref, 15)["pause_id"]
+        first.save_feedback(pause, "first")
+        with host.switch("dance") as second:
+            rejected(first, film, pause)
+            assert second.list_feedback("turn")["notes"] == []
+            other = second.film("turn")
+            assert second.movie(other) == b"original"
+            next_pause = second.pause("turn", other.review_ref, 15)["pause_id"]
+            with pytest.raises(PermissionError):
+                host.switch("missing")
+            rejected(second, other, next_pause)
+        with host.switch("basketball") as fresh:
+            with pytest.raises(ValueError):
+                fresh.current_pause()
+            assert len(fresh.list_feedback("turn")["notes"]) == 1
+            current = fresh.pause("turn", film.review_ref, 15)["pause_id"]
+            original = registry.read_text()
+            movie = fresh.movie
+
+            def revoke_during_read(film):
+                content = movie(film)
+                registry.write_text(original.replace(',"feedback"', ""))
+                return content
+
+            fresh.movie = revoke_during_read
+            with pytest.raises(ValueError):
+                fresh.save_feedback(current, "revoked")
+            registry.write_text(original)
+            rejected(fresh, film, current)
+        with host.switch("basketball") as reopened:
+            assert len(reopened.list_feedback("turn")["notes"]) == 1
