@@ -59,6 +59,7 @@ MODULES = {
     "kinelab/observations.py",
     "kinelab/motion_project.py",
     "kinelab/motion_reference.py",
+    "kinelab/movement_library.py",
     "kinelab/observed_motion.py",
     "kinelab/capability.py",
     "kinelab/compatibility.py",
