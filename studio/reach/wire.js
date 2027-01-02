@@ -30,17 +30,33 @@ function outline(frame) {
     path(guides,...vertices,vertices[0])
   }
   chain(guides,'hips','spine','chest','upperChest','neck','head')
+  if(frame.length===17){
+    for(const plane of ['x','z']){
+      const circle=Array.from({length:12},(_,i)=>{
+        const a=i*Math.PI/6, point=p.head.clone()
+        point[plane]+=.1*Math.cos(a)
+        point.y+=.12*Math.sin(a)
+        return point
+      })
+      path(guides,...circle,circle[0])
+    }
+  }else{
   contour(p.head,[[-.036,.01,.073],[-.076,.06,.04],[-.09,.16,0],[-.055,.22,0],
     [.055,.22,0],[.09,.16,0],[.076,.06,.04],[.036,.01,.073]])
   contour(p.head,[[0,.01,.073],[0,.105,.12],[0,.22,.065],[0,.22,-.05],
     [0,.145,-.1],[0,.05,-.075],[0,0,0]])
   path(guides,p.head,new T.Vector3(0,.08,-.035).add(p.head))
+  }
   for (const side of ['left','right']) {
     const s = side==='left'?1:-1
     chain(guides,'upperChest',side+'Shoulder')
     chain(bones,side+'Shoulder',side+'UpperArm',side+'LowerArm',side+'Hand')
     chain(bones,'hips',side+'UpperLeg',side+'LowerLeg',side+'Foot')
     chain(guides,side+'Foot',side+'Toes')
+    if(frame.length===17){
+      path(guides,p[side+'UpperArm'],p[side+'UpperLeg'],p.hips,p[side+'UpperArm'])
+      continue
+    }
     contour(p.hips,[[0,.48,.11],[s*.18,.48,0],[s*.145,.29,0],[0,.24,.095]])
     contour(p.hips,[[0,.48,-.09],[s*.18,.48,0],[s*.145,.29,0],[0,.24,-.085]])
     contour(p.hips,[[0,.1,.075],[s*.16,.06,0],[s*.15,-.035,0],[0,-.08,.065]])
