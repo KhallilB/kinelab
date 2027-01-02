@@ -929,7 +929,7 @@ This test rebuilds two points, 3.2 and 4.6 mm, and compares the SVG
 byte for byte. It also changes a value and a unit separately.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_figures.py
+uv run --locked pytest -q tests/test_figures.py
 ```
 
 Use the `approved` fixture as a Python example. The host supplies an
@@ -1028,10 +1028,10 @@ If you have only a rounded speed of 2.5 m/s, request the matching
 measurements before comparing runs. Try the two synthetic splits.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_result_bundle.py
+uv run --locked pytest -q tests/test_result_bundle.py
 ```
 
-In the [example](src/kinelab/test_result_bundle.py), the validation
+In the [example](tests/test_result_bundle.py), the validation
 intervals record 1.882 and 3.126 m/s. The test split reuses their names.
 Mixing the files stops the check.
 
@@ -1054,7 +1054,7 @@ measurements recorded at different frame rates. Removing the same row
 from both exports still stops the comparison.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_compare_preview.py
+uv run --locked pytest -q tests/test_compare_preview.py
 ```
 
 Call `preview_comparison` with the host's independently approved project,
@@ -1159,7 +1159,7 @@ The synthetic example saves row 2, clip `001`, at 1/15 second with a stride
 of 3/4 metre. Run it from the checkout.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_ingest.py
+uv run --locked pytest -q tests/test_ingest.py
 ```
 
 Use `Admission.approve` for exactly the source and mapping with purpose
@@ -1199,7 +1199,7 @@ retrying. A preview exits 0. A refusal exits 2.
 Run the example checks from the checkout.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_hypothesis.py
+uv run --locked pytest -q tests/test_hypothesis.py
 ```
 
 The example asks whether heel drift falls by at least 0.1 mm. A smaller
@@ -1221,7 +1221,7 @@ stop and two matching controls. The check lists both shortages without
 assigning a trial.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_balance.py
+uv run --locked pytest -q tests/test_balance.py
 ```
 
 Use `check_balance` with a fixed roster, quotas by role and action, a reuse
@@ -1488,7 +1488,7 @@ access. Return `None` during an update.
 Use the study extra and run this synthetic drill from the checkout.
 
 ```sh
-uv run --locked --extra study pytest -q src/kinelab/test_recovery_drill.py
+uv run --locked --extra study pytest -q tests/test_recovery_drill.py
 ```
 
 A second choice arrives during backup. The restored panel offers that trial
@@ -1647,7 +1647,7 @@ A Python host can resume two measurements after the first one finishes.
 Run this example from the test suite on a local POSIX host.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_batch.py
+uv run --locked pytest -q tests/test_batch.py
 ```
 
 The host creates a `Shard` for each job ID, preview service and plan.
@@ -1692,7 +1692,7 @@ From the checkout, print the synthetic handoff with a screen reader or
 search the text for `Above maximum`.
 
 ```sh
-uv run --locked python src/kinelab/test_event_list.py
+uv run --locked python tests/test_event_list.py
 ```
 
 At sample 8, the receiver's grip force exceeds 5 N. The giver releases at
@@ -1712,7 +1712,7 @@ This example includes a recorded sample after the exchange, then a gap.
 uv run --locked --extra recording python - <<'SAMPLE'
 from pathlib import Path
 from kinelab.recording import export_recording
-from kinelab.test_recording import synthetic_recording
+from tests.test_recording import synthetic_recording
 
 sample = synthetic_recording()
 result = export_recording(
@@ -1792,7 +1792,7 @@ centers. They cannot establish surface contact or decide acceptability.
 ### Compare one change at a time
 
 Ask for less or more total travel into and out of a protected pose.
-The [two-recording example](src/kinelab/test_profile_proposals.py) has two
+The [two-recording example](tests/test_profile_proposals.py) has two
 choices. One gives 6 cm and one gives 10 cm. Reversing the goal reverses
 the order. Neither score tells you whether contact looks right.
 
@@ -1828,7 +1828,7 @@ A preview never changes the selected character or records a decision.
 
 The courier moves from the first slot to the third. The draft hand moves
 less on entry (2 cm versus 7 cm) and more on exit (4 cm versus 1 cm).
-Try the [two recordings](src/kinelab/test_character_cohort.py).
+Try the [two recordings](tests/test_character_cohort.py).
 
 In `kinelab.character_cohort`, pin the original appearance and a motion
 plan per recording in a `CohortPlan`. Use recording IDs as coverage
@@ -1845,10 +1845,10 @@ you which motion to keep.
 
 ## Check a required event in Python
 
-Try the [handoff checks](src/kinelab/test_authority.py) with a 60 Hz clock.
+Try the [handoff checks](tests/test_authority.py) with a 60 Hz clock.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_authority.py
+uv run --locked pytest -q tests/test_authority.py
 ```
 
 The example changes the handoff owner or shifts the event by one tick.
@@ -1883,7 +1883,7 @@ action family. The synthetic example asks for two turns and three walks.
 One turn passes, one repeats and one fails quality. No walks were supplied.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_pool.py
+uv run --locked pytest -q tests/test_pool.py
 ```
 
 The host supplies a stable policy, a digest reader and a recording group for
@@ -1899,7 +1899,7 @@ On success, save the inventory with `model_dump_json()` and keep its
 On macOS, try the synthetic two-person recording and a repeated take.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_mining.py
+uv run --locked pytest -q tests/test_mining.py
 ```
 
 One turn qualifies. Two windows fail because a partner is hidden or the
@@ -1967,12 +1967,12 @@ There's no unrestricted fallback.
 ## Read approved training windows
 
 A count of two lines cannot tell you which frames they describe. The
-[synthetic export](src/kinelab/test_capability.py) has a walk and a turn.
+[synthetic export](tests/test_capability.py) has a walk and a turn.
 The turn starts at frame 10 and ends at frame 20. On macOS, try the
 restricted export and reopen its receipt.
 
 ```sh
-uv run --locked pytest -q src/kinelab/test_capability.py
+uv run --locked pytest -q tests/test_capability.py
 ```
 
 Each line has an interval ID, one tab and a JSON window, then a newline.
