@@ -12,6 +12,7 @@ ROOT = f"kinelab-{VERSION}"
 MODULES = {
     "kinelab/studies/__init__.py",
     "kinelab/studies/actions.py",
+    "kinelab/studies/supply.py",
     "kinelab/__init__.py",
     "kinelab/ablation.py",
     "kinelab/action_tools.py",
