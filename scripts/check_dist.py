@@ -74,6 +74,7 @@ MODULES = {
     "kinelab/profile_motion.py",
     "kinelab/profile_proposals.py",
     "kinelab/projects.py",
+    "kinelab/extensions.py",
     "kinelab/consumer.py",
     "kinelab/publication.py",
     "kinelab/quality.py",

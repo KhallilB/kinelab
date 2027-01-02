@@ -2,6 +2,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+DisplayLabel = Annotated[str, Field(pattern=r"^[^\p{C}\p{Zl}\p{Zp}]{1,64}$")]
 Key = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 Capability = Literal[
     "assets",
@@ -26,7 +27,7 @@ SECTIONS = {
 class Review(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     id: Key
-    label: Annotated[str, Field(pattern=r"^[^\p{C}\p{Zl}\p{Zp}]{1,64}$")]
+    label: DisplayLabel
     capability: Capability
 
 
