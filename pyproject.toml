@@ -26,7 +26,7 @@ dev = [
 source-exclude = ["test_*.py"]
 
 [tool.pytest.ini_options]
-testpaths = ["src/kinelab"]
+testpaths = ["tests"]
 addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]
 
 [tool.ruff]

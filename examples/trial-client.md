@@ -146,7 +146,7 @@ one unrelated server named `other`. The preview leaves that file unchanged,
 writes no trial configuration and starts no client.
 
 ```sh
-uv run --locked pytest -q -s src/kinelab/test_client_checks.py -k test_preview
+uv run --locked pytest -q -s tests/test_client_checks.py -k test_preview
 ```
 
 Expect `keep other and add trial`. The proposed entry starts the project's
@@ -160,7 +160,7 @@ Use a trusted local `mcp-inspector` on your PATH. To approve the trial,
 set the flag only for this command.
 
 ```sh
-KINELAB_TRY_INSPECTOR=yes uv run --locked --extra mcp pytest -q src/kinelab/test_client_checks.py
+KINELAB_TRY_INSPECTOR=yes uv run --locked --extra mcp pytest -q tests/test_client_checks.py
 ```
 
 Expect three passes. A skipped client check means the trial didn't run.

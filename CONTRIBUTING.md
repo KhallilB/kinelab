@@ -24,18 +24,18 @@ This test checks that Kinelab reports a missing interval in both runs.
 ## Add a feature
 
 Start with a small example of what someone could get wrong. See the
-[comparison tests](src/kinelab/test_pairing.py) for examples. Extend an existing
+[comparison tests](tests/test_pairing.py) for examples. Extend an existing
 case when it covers the same decision. Check the result people rely on,
 such as a blocked comparison or an exit code.
 
 Keep each rule in one place. For example, the coverage command calls
 `compare()` for the result and `next_step()` for advice.
 
-Put tests beside the code they cover. For example, `pairing.py` and
-`test_pairing.py` live together in `src/kinelab/`. Run one file while you work.
+Put Python tests in `tests/`. Name each file after the module it covers.
+Run one file while you work.
 
 ```sh
-uv run --locked pytest src/kinelab/test_pairing.py
+uv run --locked pytest tests/test_pairing.py
 ```
 
 Use an existing module when the rule belongs there. For a new workflow, add a

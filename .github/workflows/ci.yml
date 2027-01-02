@@ -25,7 +25,7 @@ jobs:
         with:
           version: "0.7.8"
           enable-cache: false
-      - run: uv sync --locked --no-install-project ${{ matrix.python == '3.13' && '--extra mcp --extra study' || '' }}
+      - run: uv sync --locked --no-install-project ${{ matrix.python == '3.13' && '--extra mcp --extra study --extra analysis' || '' }}
       - name: Check formatting and lint
         if: matrix.python == '3.12'
         run: |
@@ -38,5 +38,4 @@ jobs:
       - name: Test the installed wheel
         run: |
           uv pip install --python .venv/bin/python --no-deps dist/*.whl
-          # Load the installed package before pytest imports adjacent test files.
-          uv run --no-sync pytest -q -p kinelab
+          uv run --no-sync pytest -q
