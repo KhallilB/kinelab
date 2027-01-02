@@ -1,18 +1,22 @@
 """Read display-safe questions from one host-selected, trusted launch file."""
 
 import tomllib
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, replace
 from fractions import Fraction
+from hashlib import sha256
 from pathlib import Path
+from secrets import token_urlsafe
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from ..decision_view import DecisionRow, decision_view
 from ..pairing import Identifier
 from ..projects import Selection, resolve_project
 from ..review_brief import Resume
 from ..review_support import SourceSupport
-from ..summary import _bounded_snapshot, _read
+from ..summary import _bounded_snapshot, _read, pin_comparison_evidence
 from ..workspace import Key, Review, Workspace
 from ..workspace_context import ReviewGrants, workspace_context
 
@@ -137,3 +141,119 @@ def _load(path: Path, resume: Resume | None = None) -> _Scope | None:
         )
     except (OSError, ValueError, RecursionError):
         return None
+
+
+class ReviewConnection:
+    """A caller can lose access mid-turn. New grants require a fresh connection."""
+
+    def __init__(
+        self,
+        launch: Path,
+        *,
+        measurements: MeasurementReview | None = None,
+        resume: Resume | None = None,
+    ):
+        self._resume = resume
+        self._path = launch.absolute()
+        self._initial = _load(self._path, resume)
+        self._pinned = {
+            key: next((e for e in q.evidence if e.revision == q.latest), None)
+            for key, q in (self._initial.reviews.items() if self._initial else ())
+        }
+        self._coverage = self._pin_coverage()
+        self._resume_row: DecisionRow | None = None
+        self._measurements = self._pin_measurements(measurements)
+        self._turn = token_urlsafe(24)
+        self._revoked: set[str] = set()
+
+    def _pin_coverage(self):
+        scope = self._initial
+        if scope is None:
+            return None
+        evidence = self._pinned.get(scope.selection)
+        if not evidence or not evidence.coverage or "coverage" not in evidence.checks:
+            return None
+        try:
+            return pin_comparison_evidence(
+                self._path.parent / evidence.coverage.catalog,
+                evidence.coverage.alias,
+                review=(scope.registry, scope.binding),
+            )
+        except PermissionError:
+            return None
+
+    def _pin_measurements(self, source: MeasurementReview | None) -> MeasurementReview | None:
+        scope = self._initial
+        if not source or not scope or not self._coverage:
+            return None
+        plan = source.inputs["plan"]
+        preview = source.inputs["preview"]
+        if (
+            scope.launch_sha256 != sha256(source.launch).hexdigest()
+            or scope.binding.project != plan.project
+            or source.window_id not in plan.coverage.windows
+            or (
+                len(plan.coverage.windows) != 1
+                and (not source.support or self._resume or source.window_id != scope.selection)
+            )
+            or {s.interval_id for s in preview.choices.samples} != plan.coverage.windows
+            or any(s.seconds != source.offset_seconds for s in preview.choices.samples)
+            or any(
+                export is None or export.seconds != (source.offset_seconds,)
+                for export in (preview.baseline, preview.candidate)
+            )
+        ):
+            return None
+        if self._resume:
+            request = self._resume.request
+            for row in decision_view(**source.inputs).rows:
+                if (
+                    row.metric_id == request.check_id
+                    and row.window_id == request.window_id
+                    and row.unit == request.unit
+                    and row.preferred == request.preferred
+                ):
+                    self._resume_row = row
+                    break
+            else:
+                return None
+        return replace(source, inputs=deepcopy(source.inputs))
+
+    def inspection_ids(self) -> list[str]:
+        if not self._coverage:
+            return []
+        ids = ["coverage"]
+        if self._measurements and self._initial:
+            pinned = self._pinned[self._initial.selection]
+            for name in pinned.measurements:
+                if name in pinned.checks and name not in ids:
+                    ids.append(name)
+        if self._resume:
+            check = self._resume.request.check_id
+            return [check] if check != "coverage" and check in ids else []
+        return ids
+
+    def _can_resume(self, scope: _Scope) -> bool:
+        resume = self._resume
+        if not resume:
+            return True
+        source = self._measurements
+        if not (
+            source
+            and source.window_id == resume.request.window_id
+            and source.offset_seconds == 0
+            and self.inspection_ids()
+        ):
+            return False
+        evidence = self._pinned[scope.selection]
+        try:
+            catalog = _bounded_snapshot(
+                self._path.parent, evidence.coverage.catalog, _MAX_BYTES
+            )
+        except ValueError:
+            return False
+        return (
+            catalog.sha256 == resume.request.catalog_sha256
+            and self._coverage() == source.inputs["evidence"]
+            and resume.allowed()
+        )
