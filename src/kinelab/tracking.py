@@ -28,7 +28,7 @@ def _text(result: dict) -> str:
 
 
 def main() -> int:
-    from .context import ReviewConnection
+    from .comparisons.context import ReviewConnection
 
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--launch", required=True, type=Path)
