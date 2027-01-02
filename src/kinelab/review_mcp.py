@@ -11,7 +11,7 @@ from .answer import AnswerInvestigation, answer_review
 from .character_decisions import CharacterFollowUp
 from .character_review import CharacterReview
 from .character_variations import GOALS, KeptVersion, Variations, current_versions
-from .context import MAX_ADVICE, MeasurementReview, ReviewConnection
+from .comparisons.context import MAX_ADVICE, MeasurementReview, ReviewConnection
 from .decision_record import SharedDecision
 from .inspection_pack import Inspection, inspect_neighbors
 from .job_status import JobReview, can_read_job, job_status
