@@ -215,7 +215,7 @@ def test_invalid_launch_stays_closed_after_repair(launch, invalid):
 
 @pytest.mark.parametrize("target", ["launch", "registry"])
 def test_revocation_during_authorization_withholds_evidence(launch, monkeypatch, target):
-    from kinelab import context
+    from kinelab.comparisons import context
 
     connection = ReviewConnection(launch)
     project = context.resolve_project
