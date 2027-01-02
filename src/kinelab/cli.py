@@ -477,7 +477,15 @@ def main() -> int:
     )
     for command in (check, workspace, verify, csv, summary, ingest):
         command.add_argument("--json", action="store_true", help="Print the result as JSON")
+    film = commands.add_parser("film", help="Review an approved film")
+    film.add_argument("registry", type=Path)
+    film.add_argument("project")
+    film.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.command == "film":
+        from .film_cli import run_project
+
+        return run_project(args.registry, args.project, args.arguments)
     if args.command == "ingest":
         result = _ingest(args)
         if args.json:

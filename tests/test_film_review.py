@@ -1,4 +1,5 @@
 import json
+import sys
 from fractions import Fraction
 from hashlib import sha256
 
@@ -224,3 +225,68 @@ def test_studio_rejects_wrong_sources_and_incomplete_tracks():
     tracks[1].pop()
     with pytest.raises(ValueError):
         studio.data(film, 0)
+
+
+def test_scoped_restart(tmp_path, capsys):
+    from kinelab.film_cli import film_main
+    from kinelab.film_session import FilmSession
+
+    films = {"turn": sample("turn")}
+
+    def connect(operator="one", project="demo"):
+        return FilmSession(
+            films.get,
+            ("turn",),
+            tmp_path / "db",
+            lambda film: b"paired" if film.prediction else b"original",
+            project=project,
+            operator=operator,
+            feedback=True,
+        )
+
+    with connect() as session:
+        ref = session.film("turn").review_ref
+        args = ["pause", "turn", ref, "15"]
+        assert film_main(session, args + ["--json"]) == 0
+        moment = json.loads(capsys.readouterr().out)
+        assert moment["seconds"] == "1/2"
+        with connect("two") as other, pytest.raises(ValueError):
+            other.current_pause()
+        assert film_main(session, ["save", moment["pause_id"], "Late turn"]) != 0
+        assert session.list_feedback("turn")["notes"] == []
+        session.save_feedback(moment["pause_id"], "Late turn")
+    with connect() as reopened, connect("two") as other, connect(project="other") as wrong:
+        assert reopened.list_feedback("turn")["notes"][0]["frame"] == 15
+        assert other.list_feedback("turn")["notes"] == []
+        with pytest.raises(ValueError):
+            wrong.film("turn")
+        films["turn"] = sample("turn", True)
+        assert film_main(reopened, args) != 0
+        assert reopened.list_feedback("turn")["notes"] == []
+
+
+def test_terminal_restart_and_revocation(tmp_path, monkeypatch, capsys):
+    from kinelab.cli import main
+
+    registry = tmp_path / "projects.toml"
+    registry.write_text(
+        'schema="projects-v1"\n[projects.demo]\nroot="."\npolicy_version="v1"\ncapabilities=["motion","feedback"]\noperator="one"\nplays=["turn"]\n'
+    )
+    film = sample("turn")
+    (tmp_path / "turn.json").write_text(film.model_dump_json())
+    (tmp_path / "turn.mp4").write_bytes(b"original")
+
+    def run(*args, expected=0):
+        monkeypatch.setattr(
+            sys, "argv", ["kinelab", "film", str(registry), "demo", *args, "--json"]
+        )
+        assert main() == expected
+        return json.loads(capsys.readouterr().out)
+
+    ref = run("open", "turn")["review_ref"]
+    pause = run("pause", "turn", ref, "15")
+    run("save", pause["pause_id"], "Late turn", "--confirm")
+    note = run("notes", "turn")["notes"][0]
+    assert run("cite", "turn", ref, str(note["frame"]))["sample"]["source_tick"] == 15
+    registry.write_text(registry.read_text().replace('"motion","feedback"', '"coverage"'))
+    assert run("notes", "turn", expected=1)["status"] == "unavailable"
