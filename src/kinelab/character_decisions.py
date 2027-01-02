@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, NonNegativeInt, TypeAdapter, field_validator
 
 from .character_cohort import CharacterComparison, Transition
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .pairing import Digest, Identifier
 from .publication import PublicationError, _publish
 

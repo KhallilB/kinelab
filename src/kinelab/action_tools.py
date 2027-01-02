@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
 
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .job_status import JobReview, can_read_job, job_status
 from .preview import _call_provider, _fingerprint
 from .recovery import _request_files, recover_sample
