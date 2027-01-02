@@ -6,8 +6,8 @@ from io import BytesIO
 import pytest
 
 from kinelab.event_list import EventList, WindowRef
+from kinelab.film_review import Film, Prediction
 from kinelab.film_studio import MARKER, FilmStudio
-from kinelab.films.review import Film, Prediction
 from kinelab.observed_motion import Timebase
 from kinelab.paired_tracks import read_pair, read_prediction, studio_rig
 
