@@ -7,7 +7,7 @@ from secrets import token_hex
 
 from .answer import AnswerInvestigation
 from .character_studio import CharacterProject, inspect_draft
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .review_queue import permitted
 
 

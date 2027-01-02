@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import Field
 
 from .citations import Claim, ClaimManifest, _Record, check_claims
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .decision_record import SharedDecision
 from .pairing import Digest, Identifier
 from .summary import _RECEIPT_LIMIT, _read

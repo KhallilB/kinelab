@@ -13,7 +13,7 @@ from pydantic import BaseModel, NonNegativeInt
 
 from .authority import AuthorityResult
 from .citations import Check, ReplayLinks
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .decision_view import DecisionRow
 from .workspace import Key
 

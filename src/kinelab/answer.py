@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .context import ReviewConnection
+from .comparisons.context import ReviewConnection
 from .review_queue import permitted
 from .review_return import Investigation, _refuse
 from .summary import _refusal
