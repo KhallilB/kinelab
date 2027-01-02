@@ -1,6 +1,7 @@
 from dataclasses import replace
 from fractions import Fraction
 from hashlib import sha256
+from math import tanh
 
 import pytest
 
@@ -293,3 +294,180 @@ def test_explicit_native_16_axes_and_gap(host):
         pipeline.reconstruct(data)
     assert len(calls) == 1
     assert pipeline.last is saved
+
+
+@pytest.mark.parametrize("scenario", ["view", "citation", "withdraw", "groups"])
+def test_reopen_approved_actor_from_reconstruction(host, scenario):
+    from kinelab.movement_library import MovementLibrary, Segment, Taxonomy
+
+    pipeline, live, data, session = host
+    selected = live[0].grant.selection
+    result = pipeline.reconstruct(data)
+    media = result.track.media
+    start = media.reference
+    actor = result.track.actor
+    sources = {
+        (start.source_id, start.sequence_id): (
+            start.model_copy(update={"frame": 0}),
+            media.frames,
+        )
+    }
+    subjects = {(start, start.frame + 1): frozenset({actor})}
+    catalog = Taxonomy.model_validate(
+        {
+            "project": selected.project,
+            "version": selected.extensions.taxonomy,
+            "entries": [{"code": "step", "label": "Step"}],
+        }
+    )
+
+    def reopen():
+        return MovementLibrary(
+            session,
+            selected,
+            catalog,
+            db=selected.root / "library.db",
+            approved_catalog=catalog.fingerprint,
+            resolve=lambda source, sequence: sources.get((source, sequence)),
+            resolve_subjects=lambda ref, stop: subjects.get((ref, stop), frozenset()),
+        )
+
+    library = reopen()
+    segment = Segment(
+        subject_id=actor,
+        start=start,
+        stop=start.frame + 1,
+        taxonomy=catalog.version,
+        annotations=selected.extensions.annotations,
+        code="step",
+    )
+    pending = library.add("step-1", segment)
+    assert library.dataset(subject_id=actor) == ()
+    approved = library.review(pending, "approved")
+    reopened = reopen()
+    assert reopened.dataset() == ()
+    assert reopened.dataset(subject_id=actor) == (approved,)
+    saved = reopened.dataset(subject_id=actor)[0].segment
+    assert saved.start == start and saved.stop == 4
+    clock = saved.start.timebase
+    assert saved.start.frame * Fraction(clock.numerator, clock.denominator) == Fraction(
+        3003, 30000
+    )
+    from kinelab.admission import Policy, Source
+    from kinelab.motion_training import MotionStudy
+    from kinelab.pool import Window
+    from kinelab.quality import Limit, QualityPlan, Reading, Visibility
+    from kinelab.training_run import inspect_checkpoint
+
+    source = Source(
+        "clip", media.source_sha256, frozenset({"train"}), frozenset({actor}), "train", ()
+    )
+    clip = Decoded.model_validate_json(data)
+    held_data = (
+        clip.model_copy(
+            update={
+                "actor": "other",
+                "reference": clip.reference.model_copy(
+                    update={"source_id": "held", "frame": 2}
+                ),
+            }
+        )
+        .model_dump_json()
+        .encode()
+    )
+    held = replace(
+        source,
+        id="held",
+        sha256=sha256(held_data).hexdigest(),
+        participants=frozenset({"other"}),
+        split="validation",
+        purposes=frozenset({"evaluate"}),
+    )
+    extra_data = held_data.replace(b'"held"', b'"third"').replace(b'"other"', b'"third"')
+    extra = replace(
+        held,
+        id="third",
+        sha256=sha256(extra_data).hexdigest(),
+        participants=frozenset({"third"}),
+    )
+    multiple = scenario == "groups"
+    policy = Policy(
+        "v1",
+        frozenset({actor, "other", "third"}),
+        (source, held, extra) if multiple else (source, held),
+    )
+    limits = tuple(
+        Limit(family=k, unit=u, direction="maximum", value=5)
+        for k, u in (
+            ("floor", "mm"),
+            ("reprojection", "px"),
+            ("recovery", "s"),
+            ("clearance", "cm"),
+        )
+    )
+    window = Window(
+        source="clip",
+        family="step",
+        plan=QualityPlan(
+            actors=(actor,), start_frame=3, end_frame=4, max_hidden_frames=0, limits=limits
+        ),
+        visibility=(Visibility(actor=actor, start_frame=3, end_frame=4, visible=True),),
+        readings=tuple(
+            Reading(actor=actor, family=l.family, unit=l.unit, value=1) for l in limits
+        ),
+    )
+    grants = set()
+    study = MotionStudy(
+        pipeline,
+        reopened,
+        lambda: policy,
+        lambda name: data if name == "clip" else extra_data if name == "third" else held_data,
+        grants.__contains__,
+    )
+
+    def freeze():
+        return study.freeze(
+            approved,
+            window,
+            {"clip": "capture", "held": "other", **({"third": "third"} if multiple else {})},
+            "point15",
+            seed=3,
+            budget=2,
+            run_id="demo",
+        )
+
+    original = policy
+    policy = replace(
+        policy,
+        sources=(source, replace(held, participants=source.participants), *policy.sources[2:]),
+    )
+    with pytest.raises(ValueError, match="split_conflict"):
+        freeze()
+    policy = original
+    plan = freeze()
+    root = selected.root / "run"
+    root.mkdir()
+    with pytest.raises(ValueError, match="approval"):
+        study.advance(root, plan, None, confirmed=True)
+    grants.add(plan.recipe.fingerprint)
+    with pytest.raises(PermissionError):
+        study.advance(root, plan, None, confirmed=False)
+    first = study.advance(root, plan, None, confirmed=True)
+    saved_first = inspect_checkpoint(root, first)
+    data_before = data
+    data = b"changed"
+    with pytest.raises(ValueError, match="approval"):
+        study.advance(root, plan, first, confirmed=True)
+    assert inspect_checkpoint(root, first) == saved_first
+    assert not (root / "attempt-2").exists()
+    data = data_before
+    plan = type(plan).model_validate_json(plan.model_dump_json())
+    last = study.advance(root, plan, first, confirmed=True)
+    checkpoint = inspect_checkpoint(root, last)
+    assert checkpoint.losses[1] < checkpoint.losses[0]
+    prediction = study.predict(root, plan, last)
+    assert prediction.checkpoint_sha256 == last.digest
+
+    a, b = checkpoint.state.weights
+    assert prediction.value == pytest.approx(b * tanh(a))
+    assert prediction.plan.evidence.review == approved
