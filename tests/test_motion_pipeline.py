@@ -471,3 +471,129 @@ def test_reopen_approved_actor_from_reconstruction(host, scenario):
     a, b = checkpoint.state.weights
     assert prediction.value == pytest.approx(b * tanh(a))
     assert prediction.plan.evidence.review == approved
+    from kinelab.film_review import FilmReview
+    from kinelab.model_review import MotionExperiment
+
+    ref = start.model_copy(update={"source_id": "held", "frame": 2})
+    binding = replace(
+        live[0],
+        actor="other",
+        media=media.model_copy(update={"reference": ref, "source_sha256": held.sha256}),
+        track=lambda m, c: track(m, c.model_copy(update={"actor": "actor"})).model_copy(
+            update={"actor": "other"}
+        ),
+        solve=lambda t: solve(t).model_copy(update={"positions": ((2, 2, 3),) + (None,) * 15}),
+    )
+    validation = MotionHost(session, selected, lambda: binding)
+    run = MotionExperiment(study, root, plan, first, last, (validation,))
+    validation.reconstruct(held_data)
+    if multiple:
+        other_binding = replace(
+            binding,
+            actor="third",
+            media=binding.media.model_copy(
+                update={
+                    "reference": ref.model_copy(update={"source_id": "third"}),
+                    "source_sha256": extra.sha256,
+                }
+            ),
+            track=lambda m, c: binding.track(m, c).model_copy(update={"actor": "third"}),
+        )
+        third = MotionHost(session, selected, lambda: other_binding)
+        third.reconstruct(extra_data)
+        run = replace(run, hosts=(validation, third))
+    key = run.fingerprint()
+    grants.add(key)
+    if multiple:
+        from importlib.util import find_spec
+
+        if not find_spec("scipy"):
+            with pytest.raises(ValueError, match="analysis_unavailable"):
+                run.save(key)
+            assert not (root / key).exists()
+        else:
+            run.save(key)
+            assert run.reopen(key).metric.support == 2
+        return
+    saved_path = run.save(key)
+    report = run.reopen(key)
+    assert report.metric.status == "insufficient"
+    assert report.samples[0].candidate.value == pytest.approx(b * tanh(2 * a))
+    viewer = FilmReview(lambda name: run.film(key, name), project="demo")
+    film = viewer.load("held")
+    assert viewer.open_play("held", film.review_ref)["mode"] == "comparison"
+    assert viewer.inspect_play(film.review_ref)["finding"] == film.finding
+    left, right = run.playback(key, film, 2)
+    assert right.positions == {"point15": (2, 2, report.samples[0].candidate.value)}
+    assert left.positions["point15"][2] == report.samples[0].baseline.value
+    with pytest.raises(ValueError):
+        run.playback(key, film, 1)
+    with pytest.raises(ValueError):
+        run.playback(key, film.model_copy(update={"source_sha256": "0" * 64}), 2)
+    assert film.prediction.checkpoint_sha256 == last.digest
+    assert film.events.samples[0].source_tick == 2
+    assert str(report.samples[0].candidate.value) in film.finding
+    with pytest.raises(ValueError):
+        replace(run, hosts=()).reopen(key)
+    if scenario == "view":
+        page = run.viewer(key, film, 2)
+        assert page.name == film.viewer
+        assert "<svg" in page.read_text() and "<table" in page.read_text()
+        return
+    if scenario == "citation":
+        assert viewer.cite_moment(film.review_ref, 3)["status"] == "unavailable"
+        return
+    blind = run.blind(key)
+    assert "checkpoint" not in str(blind)
+    receipt = run.decide(key, blind, "left")
+    assert run.choice(key) == ("baseline" if blind[1][0][0] == left else "candidate")
+    grants.remove(key)
+    held_data += b" "
+    with pytest.raises(PermissionError):
+        run.withdraw(key, "invalid")
+    run.withdraw(key, receipt)
+    grants.add(key)
+    held_data = held_data[:-1]
+    assert run.choice(key) is None
+    before = saved_path.read_bytes()
+    held_data += b" "
+    assert viewer.load("held") is None
+    assert saved_path.read_bytes() == before
+    held_data = held_data[:-1]
+    assert run.reopen(key) == report
+    saved_path.write_bytes(before + b" ")
+    assert viewer.load("held") is None
+    policy = replace(original, revision="v2")
+    with pytest.raises(ValueError, match="movement_changed"):
+        study.predict(root, plan, last)
+    policy = original
+    control = selected.root / "control"
+    control.mkdir()
+    assert (
+        study.advance(
+            control, plan, study.advance(control, plan, None, confirmed=True), confirmed=True
+        )
+        == last
+    )
+    grants.clear()
+    with pytest.raises(ValueError, match="approval"):
+        study.predict(root, plan, last)
+    grants.add(plan.recipe.fingerprint)
+    binding = live[0]
+    live[0] = None
+    with pytest.raises(PermissionError):
+        study.predict(root, plan, last)
+    live[0] = binding
+    subjects.clear()
+    with pytest.raises(ValueError, match="approval"):
+        study.advance(root, plan, first, confirmed=True)
+    with pytest.raises(ValueError, match="subject_unavailable"):
+        reopened.dataset(subject_id=actor)
+    subjects[start, saved.stop] = frozenset({actor})
+    sources.clear()
+    with pytest.raises(ValueError, match="source_unavailable"):
+        reopened.dataset(subject_id=actor)
+
+    with pytest.raises(ValueError, match="source_unavailable"):
+        study.predict(root, plan, last)
+    assert inspect_checkpoint(root, last) == checkpoint
